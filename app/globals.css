@@ -291,100 +291,86 @@
   }
 }
 
-/* Distinct success / error toast themes */
+/* Toast themes.
+   Every toast gets a SOLID base (popover) with the type tint layered on top as a
+   gradient, so content behind the toast never shows through. */
+[data-sonner-toast] {
+  --toast-solid: hsl(var(--popover));
+  background-color: var(--toast-solid) !important;
+  background-image: linear-gradient(var(--toast-tint, transparent), var(--toast-tint, transparent)) !important;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 4px 10px -4px rgb(0 0 0 / 0.12) !important;
+  border: 1px solid hsl(var(--border)) !important;
+}
+
+[data-sonner-toast][data-type] [data-close-button] {
+  background-color: var(--toast-solid) !important;
+  background-image: linear-gradient(var(--toast-tint, transparent), var(--toast-tint, transparent)) !important;
+}
+
+/* success */
 [data-sonner-toast][data-type="success"] {
-  background: hsl(var(--success-muted)) !important;
+  --toast-tint: hsl(var(--success-muted));
   color: hsl(var(--success)) !important;
-  border: none !important;
+  border-color: hsl(var(--success) / 0.25) !important;
   border-left: 3px solid hsl(var(--success)) !important;
 }
-
-[data-sonner-toast][data-type="success"] [data-description] {
-  color: hsl(var(--success) / 0.8) !important;
-}
-
-[data-sonner-toast][data-type="success"] [data-icon] {
-  color: hsl(var(--success)) !important;
-}
-
+[data-sonner-toast][data-type="success"] [data-description] { color: hsl(var(--success) / 0.85) !important; }
+[data-sonner-toast][data-type="success"] [data-icon] { color: hsl(var(--success)) !important; }
 [data-sonner-toast][data-type="success"] [data-close-button] {
-  background: hsl(var(--success-muted)) !important;
   border-color: hsl(var(--success) / 0.35) !important;
   color: hsl(var(--success)) !important;
 }
+[data-sonner-toast][data-type="success"] [data-close-button]:hover { border-color: hsl(var(--success) / 0.6) !important; }
 
-[data-sonner-toast][data-type="success"] [data-close-button]:hover {
-  background: hsl(var(--success) / 0.12) !important;
-  border-color: hsl(var(--success) / 0.55) !important;
-}
-
+/* error */
 [data-sonner-toast][data-type="error"] {
-  background: hsl(var(--destructive) / 0.1) !important;
+  --toast-tint: hsl(var(--destructive) / 0.08);
   color: hsl(var(--destructive)) !important;
-  border: none !important;
+  border-color: hsl(var(--destructive) / 0.25) !important;
   border-left: 3px solid hsl(var(--destructive)) !important;
 }
-
-[data-sonner-toast][data-type="error"] [data-description] {
-  color: hsl(var(--destructive) / 0.8) !important;
+.dark [data-sonner-toast][data-type="error"] {
+  --toast-tint: hsl(var(--destructive) / 0.25);
+  color: hsl(0 85% 75%) !important;
 }
-
-[data-sonner-toast][data-type="error"] [data-icon] {
-  color: hsl(var(--destructive)) !important;
-}
-
+[data-sonner-toast][data-type="error"] [data-description] { color: hsl(var(--foreground) / 0.75) !important; }
+[data-sonner-toast][data-type="error"] [data-icon] { color: hsl(var(--destructive)) !important; }
+.dark [data-sonner-toast][data-type="error"] [data-icon] { color: hsl(0 85% 70%) !important; }
 [data-sonner-toast][data-type="error"] [data-close-button] {
-  background: hsl(var(--destructive) / 0.1) !important;
   border-color: hsl(var(--destructive) / 0.35) !important;
   color: hsl(var(--destructive)) !important;
 }
+[data-sonner-toast][data-type="error"] [data-close-button]:hover { border-color: hsl(var(--destructive) / 0.6) !important; }
 
-[data-sonner-toast][data-type="error"] [data-close-button]:hover {
-  background: hsl(var(--destructive) / 0.18) !important;
-  border-color: hsl(var(--destructive) / 0.55) !important;
-}
-
-.dark [data-sonner-toast][data-type="error"] {
-  background: hsl(var(--destructive) / 0.2) !important;
-}
-
-.dark [data-sonner-toast][data-type="error"] [data-close-button] {
-  background: hsl(var(--destructive) / 0.2) !important;
-}
-
-[data-sonner-toast][data-type="warning"] [data-close-button] {
-  background: rgb(255 251 235) !important; /* amber-50 */
-  border-color: rgb(245 158 11 / 0.45) !important;
+/* warning */
+[data-sonner-toast][data-type="warning"] {
+  --toast-tint: rgb(245 158 11 / 0.1);
   color: rgb(146 64 14) !important; /* amber-800 */
+  border-color: rgb(245 158 11 / 0.3) !important;
+  border-left: 3px solid rgb(245 158 11) !important;
+}
+.dark [data-sonner-toast][data-type="warning"] {
+  --toast-tint: rgb(245 158 11 / 0.18);
+  color: rgb(253 230 138) !important; /* amber-200 */
+}
+[data-sonner-toast][data-type="warning"] [data-description] { color: hsl(var(--foreground) / 0.75) !important; }
+[data-sonner-toast][data-type="warning"] [data-icon] { color: rgb(217 119 6) !important; }
+.dark [data-sonner-toast][data-type="warning"] [data-icon] { color: rgb(251 191 36) !important; }
+[data-sonner-toast][data-type="warning"] [data-close-button] {
+  border-color: rgb(245 158 11 / 0.45) !important;
+  color: inherit !important;
 }
 
-.dark [data-sonner-toast][data-type="warning"] [data-close-button] {
-  background: rgb(69 26 3 / 0.4) !important;
-  color: rgb(253 230 138) !important;
-}
-
+/* info */
 [data-sonner-toast][data-type="info"] {
-  background: hsl(var(--muted)) !important;
+  --toast-tint: hsl(var(--muted));
   color: hsl(var(--foreground)) !important;
-  border: none !important;
   border-left: 3px solid hsl(var(--primary)) !important;
 }
-
-[data-sonner-toast][data-type="info"] [data-description] {
-  color: hsl(var(--muted-foreground)) !important;
-}
-
-[data-sonner-toast][data-type="info"] [data-icon] {
-  color: hsl(var(--primary)) !important;
-}
-
+[data-sonner-toast][data-type="info"] [data-description] { color: hsl(var(--muted-foreground)) !important; }
+[data-sonner-toast][data-type="info"] [data-icon] { color: hsl(var(--primary)) !important; }
 [data-sonner-toast][data-type="info"] [data-close-button] {
-  background: hsl(var(--muted)) !important;
   border-color: hsl(var(--primary) / 0.35) !important;
   color: hsl(var(--foreground)) !important;
 }
-
-[data-sonner-toast][data-type="info"] [data-close-button]:hover {
-  background: hsl(var(--primary) / 0.1) !important;
-  border-color: hsl(var(--primary) / 0.55) !important;
-}
+[data-sonner-toast][data-type="info"] [data-close-button]:hover { border-color: hsl(var(--primary) / 0.6) !important; }

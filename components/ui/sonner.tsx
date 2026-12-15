@@ -44,14 +44,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           cancelButton:
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
           closeButton:
-            "group-[.toast]:!bg-transparent group-[.toast]:!border-current/25 group-[.toast]:!text-current group-[.toast]:opacity-70 group-[.toast]:hover:!opacity-100 group-[.toast]:hover:!bg-current/10",
-          success:
-            "!bg-success-muted !text-success !border-0 !border-l-[3px] !border-l-success [&_[data-icon]]:!text-success [&_[data-description]]:!text-success/80",
-          error:
-            "!bg-destructive/10 !text-destructive !border-0 !border-l-[3px] !border-l-destructive dark:!bg-destructive/20 [&_[data-icon]]:!text-destructive [&_[data-description]]:!text-destructive/80",
-          warning:
-            "!bg-amber-50 !text-amber-800 !border-0 !border-l-[3px] !border-l-amber-500 dark:!bg-amber-950/40 dark:!text-amber-200 [&_[data-icon]]:!text-amber-600 dark:[&_[data-icon]]:!text-amber-400",
-          info: "!bg-muted !text-foreground !border-0 !border-l-[3px] !border-l-primary [&_[data-icon]]:!text-primary [&_[data-description]]:!text-muted-foreground",
+            "group-[.toast]:shadow-sm",
+          // Per-type colors live in app/globals.css (opaque tinted backgrounds).
         },
       }}
       icons={{
@@ -70,7 +64,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--success-bg": "hsl(var(--success-muted))",
           "--success-text": "hsl(var(--success))",
           "--success-border": "hsl(var(--success-border))",
-          "--error-bg": "hsl(var(--destructive) / 0.1)",
+          "--error-bg": "hsl(var(--popover))",
           "--error-text": "hsl(var(--destructive))",
           "--error-border": "hsl(var(--destructive) / 0.4)",
           "--info-bg": "hsl(var(--muted))",
