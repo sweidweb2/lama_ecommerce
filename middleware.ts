@@ -8,6 +8,10 @@ import {
 import { resolveGuestSessionCookie } from "@/lib/auth/apply-guest-session-cookie";
 import { isInvalidRefreshTokenError } from "@/lib/auth/refresh-token";
 import type { Profile } from "@/types/user";
+import {
+  SESSION_PROFILE_HEADER,
+  signSessionProfile,
+} from "@/lib/auth/session-profile-header";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/supabase";
 
@@ -69,43 +73,47 @@ async function rejectInactiveApi(
  * Clears local session cookies when the refresh token is missing/invalid so
  * Server Components and the browser client do not keep retrying a dead token.
  */
-type SessionProfile = Pick<Profile, "role" | "is_active">;
+type SessionProfile = Pick<Profile, "id" | "role" | "is_active">;
 
 async function refreshSession(
   request: NextRequest,
   { withProfile = true }: { withProfile?: boolean } = {},
 ) {
-  const { supabase, response } = createSupabaseMiddlewareClient(request);
+  const { supabase, response, requestHeaders } =
+    createSupabaseMiddlewareClient(request);
 
   try {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    // getClaims verifies the JWT locally when the project uses asymmetric
+    // signing keys (no Auth-server round trip); it falls back to a server
+    // check otherwise. It also refreshes an expiring session.
+    const { data: claimsData, error: authError } =
+      await supabase.auth.getClaims();
 
     if (isInvalidRefreshTokenError(authError)) {
       await supabase.auth.signOut({ scope: "local" });
-      return { profile: null, user: null, response, supabase };
+      return { profile: null, user: null, response, supabase, requestHeaders };
     }
 
-    if (authError || !user) {
-      return { profile: null, user: null, response, supabase };
+    const userId = claimsData?.claims?.sub;
+    if (authError || !userId) {
+      return { profile: null, user: null, response, supabase, requestHeaders };
     }
+    const user = { id: userId };
 
     // Routes that only need the session refreshed skip the profile query.
     if (!withProfile) {
-      return { profile: null, user, response, supabase };
+      return { profile: null, user, response, supabase, requestHeaders };
     }
 
-    // Only role + is_active are used for routing decisions.
+    // role + is_active drive routing; id is forwarded to admin pages.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("role, is_active")
+      .select("id, role, is_active")
       .eq("user_id", user.id)
       .maybeSingle();
 
     if (profileError || !profile) {
-      return { profile: null, user, response, supabase };
+      return { profile: null, user, response, supabase, requestHeaders };
     }
 
     return {
@@ -113,13 +121,42 @@ async function refreshSession(
       user,
       response,
       supabase,
+      requestHeaders,
     };
   } catch (err) {
     if (isInvalidRefreshTokenError(err as { message?: string })) {
       await supabase.auth.signOut({ scope: "local" });
     }
-    return { profile: null, user: null, response, supabase };
+    return { profile: null, user: null, response, supabase, requestHeaders };
   }
+}
+
+/**
+ * Forward the verified admin profile to the page as a signed request header,
+ * so requireAdmin() does not have to load it again. Keeps refreshed cookies.
+ */
+async function forwardSessionProfile(
+  request: NextRequest,
+  response: NextResponse,
+  requestHeaders: Headers,
+  userId: string,
+  profile: SessionProfile,
+): Promise<NextResponse> {
+  const signed = await signSessionProfile({
+    id: profile.id,
+    user_id: userId,
+    role: profile.role,
+    is_active: profile.is_active,
+  });
+  if (!signed) return response;
+
+  requestHeaders.set(SESSION_PROFILE_HEADER, signed);
+  // Pass on any cookies refreshed above so the page sees the new session.
+  const cookieHeader = request.headers.get("cookie");
+  if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
+  const next = NextResponse.next({ request: { headers: requestHeaders } });
+  response.cookies.getAll().forEach((cookie) => next.cookies.set(cookie));
+  return next;
 }
 
 /**
@@ -142,7 +179,7 @@ export async function middleware(request: NextRequest) {
     }
 
     if (pathname.startsWith("/api/admin")) {
-      const { profile, user, response, supabase } =
+      const { profile, user, response, supabase, requestHeaders } =
         await getProfileFromSession(request);
 
       if (!user || !profile) {
@@ -157,7 +194,7 @@ export async function middleware(request: NextRequest) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
-      return response;
+      return forwardSessionProfile(request, response, requestHeaders, user.id, profile);
     }
 
     // Other /api/* — still refresh so stale tokens are cleared
@@ -281,7 +318,7 @@ export async function middleware(request: NextRequest) {
 
   // Admin routes - require active admin role
   if (pathname.startsWith("/admin")) {
-    const { profile, user, response, supabase } =
+    const { profile, user, response, supabase, requestHeaders } =
       await getProfileFromSession(request);
 
     if (!user || !profile) {
@@ -298,7 +335,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/", request.url));
     }
 
-    return response;
+    return forwardSessionProfile(request, response, requestHeaders, user.id, profile);
   }
 
   // Default: allow access (for any other routes)
