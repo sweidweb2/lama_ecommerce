@@ -109,7 +109,9 @@ export function AdminFilterBar({
                 onChange(field.key, value === allValue ? "" : value)
               }
             >
-              <SelectTrigger>
+              {/* Fill the field's column; the base trigger is w-fit and
+                  would shrink to the "All" label, leaving gaps in the row. */}
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

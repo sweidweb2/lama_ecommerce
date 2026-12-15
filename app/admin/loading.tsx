@@ -1,8 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { RouteLoadingSignal } from "@/components/feedback/RouteLoadingSignal";
 
 export default function AdminLoading() {
   return (
     <div className="space-y-6">
+      <RouteLoadingSignal />
       <div className="space-y-2">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-8 w-48" />

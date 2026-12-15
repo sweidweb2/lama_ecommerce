@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import {
+  getRouteLoadingCount,
+  subscribeRouteLoading,
+} from "@/lib/navigation/route-loading-store";
 
 const SAFETY_TIMEOUT_MS = 10_000;
 const COMPLETE_FADE_MS = 200;
@@ -118,12 +122,25 @@ export function TopNavigationLoader() {
       start();
     }
 
+    // A loading.tsx skeleton on screen means a route is still loading, even
+    // when the navigation came from router.push rather than a link click.
+    // Finish only when the last skeleton is replaced by the real page.
+    function onRouteLoadingChange() {
+      if (getRouteLoadingCount() > 0) {
+        start();
+      } else if (activeRef.current) {
+        finish();
+      }
+    }
+
     document.addEventListener("click", onClick, true);
     window.addEventListener("popstate", onPopState);
+    const unsubscribe = subscribeRouteLoading(onRouteLoadingChange);
 
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState);
+      unsubscribe();
       clearTimers();
     };
     // Intentionally mount-once; start/finish use refs.
@@ -133,9 +150,15 @@ export function TopNavigationLoader() {
   useEffect(() => {
     if (previousRouteKey.current === routeKey) return;
     previousRouteKey.current = routeKey;
-    if (activeRef.current) {
-      finish();
-    }
+    if (!activeRef.current) return;
+
+    // With loading.tsx the URL changes as soon as the skeleton shows. Wait a
+    // tick so the skeleton's RouteLoadingSignal can register, then finish only
+    // if no route is still loading (otherwise the store listener finishes).
+    const timer = setTimeout(() => {
+      if (getRouteLoadingCount() === 0) finish();
+    }, 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey]);
 
