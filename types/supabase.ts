@@ -405,6 +405,59 @@ export type Database = {
           },
         ]
       }
+      order_deleted_items: {
+        Row: {
+          id: string
+          order_id: string
+          product_id: string | null
+          customised_product_id: string | null
+          product_name: string | null
+          size: string | null
+          color: string | null
+          material: string | null
+          quantity: number
+          price_snapshot: number | null
+          deleted_at: string
+          deleted_by: string | null
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_id?: string | null
+          customised_product_id?: string | null
+          product_name?: string | null
+          size?: string | null
+          color?: string | null
+          material?: string | null
+          quantity: number
+          price_snapshot?: number | null
+          deleted_at?: string
+          deleted_by?: string | null
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_id?: string | null
+          customised_product_id?: string | null
+          product_name?: string | null
+          size?: string | null
+          color?: string | null
+          material?: string | null
+          quantity?: number
+          price_snapshot?: number | null
+          deleted_at?: string
+          deleted_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_deleted_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -880,6 +933,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_force_delete_preview: {
+        Args: {
+          p_product_id?: string | null
+          p_variant_id?: string | null
+        }
+        Returns: JSON
+      }
+      admin_force_delete: {
+        Args: {
+          p_product_id?: string | null
+          p_variant_id?: string | null
+          p_confirm_name?: string | null
+          p_admin_id?: string | null
+        }
+        Returns: JSON
+      }
       check_form_rate_limit: {
         Args: {
           p_key: string
