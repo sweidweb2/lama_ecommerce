@@ -46,7 +46,7 @@ jobs:
     env:
       SUPABASE_PROJECT_REF: hfdykkjjexvvvciexwvi
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST }}
+      SUPABASE_POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST || 'aws-0-ap-northeast-1.pooler.supabase.com' }}
       APPLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Check secret
@@ -65,7 +65,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.secret.outputs.ok == 'true'
         with:
-          version: latest
+          version: 2.122.1  # v2 stable; v3 rejects [inbucket] in supabase/config.toml
 
       - name: Resolve database URL
         if: steps.secret.outputs.ok == 'true'
