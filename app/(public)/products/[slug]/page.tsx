@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentAuthUserFromComponent } from '@/repositories/auth.repository'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
 import { getProductBySlugService, getRelatedProductsService } from '@/services/product.service'
-import { getProductReviewsService } from '@/services/review.service'
+import { canUserReviewProductService, getProductReviewsService } from '@/services/review.service'
 import { getProductQuestionsService } from '@/services/product_question.service'
 import { productToMetadata } from '@/lib/seo/metadata'
 import { ProductBreadcrumbs } from '@/components/(public)/products/ProductBreadcrumbs'
@@ -70,7 +70,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   }
 
   // Parallelize remaining PDP data so loading.tsx covers the full wait
-  const [user, realVariants, relatedProducts, reviews, questions] =
+  const [user, realVariants, relatedProducts, reviews, questions, canReview] =
     await Promise.all([
       getCurrentAuthUserFromComponent(),
       getProductVariantsByProductIdService(product.id),
@@ -84,6 +84,10 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
       ),
       getProductReviewsService(product.id),
       getProductQuestionsService(product.id),
+      // Reviews need a delivered order (auth lookup is cached per request).
+      getCurrentAuthUserFromComponent().then((viewer) =>
+        viewer ? canUserReviewProductService(viewer.id, product.id) : false,
+      ),
     ])
 
   // Extract related data from product relations
@@ -187,6 +191,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
             productSlug={product.slug}
             reviews={reviews}
             isAuthenticated={!!user}
+            canReview={canReview}
           />
         </div>
 

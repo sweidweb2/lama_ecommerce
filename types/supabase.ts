@@ -520,6 +520,7 @@ export type Database = {
           discount_value: number | null
           expires_at: string | null
           max_uses: number | null
+          max_uses_per_customer: number | null
           use_count: number
           is_active: boolean
           created_at: string
@@ -531,6 +532,7 @@ export type Database = {
           discount_value?: number | null
           expires_at?: string | null
           max_uses?: number | null
+          max_uses_per_customer?: number | null
           use_count?: number
           is_active?: boolean
           created_at?: string
@@ -542,6 +544,7 @@ export type Database = {
           discount_value?: number | null
           expires_at?: string | null
           max_uses?: number | null
+          max_uses_per_customer?: number | null
           use_count?: number
           is_active?: boolean
           created_at?: string
@@ -933,6 +936,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      has_received_product: {
+        Args: {
+          p_user_id: string
+          p_product_id: string
+        }
+        Returns: boolean
+      }
       admin_force_delete_preview: {
         Args: {
           p_product_id?: string | null

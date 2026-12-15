@@ -1,3 +1,5 @@
+import { ZodError } from "zod";
+import { firstZodIssueMessage } from "@/lib/utils/zod-error";
 import {
   createCart,
   createCartForAdmin,
@@ -137,13 +139,11 @@ export async function addItemForSession(
       },
     };
   } catch (error) {
-    // Handle Zod validation errors
-    if (error instanceof Error && error.name === "ZodError") {
-      const zodError = error as any;
-      const firstError = zodError.errors?.[0];
+    // Zod validation errors: show the first issue to the user
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: firstError?.message || "Invalid cart item data",
+        error: firstZodIssueMessage(error) ?? "Invalid cart item data",
       };
     }
 
@@ -483,13 +483,11 @@ export async function addItemToCartByIdService(
       data: cartItemResult.data,
     };
   } catch (error) {
-    // Handle Zod validation errors
-    if (error instanceof Error && error.name === "ZodError") {
-      const zodError = error as any;
-      const firstError = zodError.errors?.[0];
+    // Zod validation errors: show the first issue to the user
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: firstError?.message || "Invalid cart item data",
+        error: firstZodIssueMessage(error) ?? "Invalid cart item data",
       };
     }
 

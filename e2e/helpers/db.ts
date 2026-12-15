@@ -251,6 +251,69 @@ export async function seedPendingOrder(input?: {
   return { id: data.id, email, sessionId };
 }
 
+/**
+ * Seed a delivered order for a customer containing one variant of the product,
+ * so they are allowed to review it. Inserted directly (no stock change).
+ */
+export async function seedDeliveredOrderForProduct(input: {
+  userId: string;
+  email: string;
+  productId: string;
+}): Promise<{ id: string }> {
+  const supabase = e2eDb();
+  const { data: variant, error: variantError } = await supabase
+    .from("customised_products")
+    .select("id, size, color, material")
+    .eq("product_id", input.productId)
+    .limit(1)
+    .maybeSingle();
+  if (variantError || !variant) {
+    throw new Error(`No variant to seed delivered order: ${variantError?.message ?? "none"}`);
+  }
+
+  const { data: order, error } = await supabase
+    .from("orders")
+    .insert({
+      user_id: input.userId,
+      status: "delivered",
+      payment_status: "paid",
+      email: input.email,
+      phone: "0500000000",
+      subtotal: 25,
+      shipping_fee: 0,
+      discount: 0,
+      total: 25,
+      stock_restored: false,
+      address_snapshot: {
+        country: "Israel",
+        city: "Tel Aviv",
+        address: "1 E2E St",
+        postal_code: "10000",
+      },
+    })
+    .select("id")
+    .single();
+  if (error || !order) {
+    throw new Error(`Failed to seed delivered order: ${error?.message ?? "unknown"}`);
+  }
+
+  const { error: itemError } = await supabase.from("order_items").insert({
+    order_id: order.id,
+    customised_product_id: variant.id,
+    quantity: 1,
+    price_snapshot: 25,
+    product_name_snapshot: "E2E item",
+    size_snapshot: variant.size,
+    color_snapshot: variant.color,
+    material_snapshot: variant.material,
+  });
+  if (itemError) {
+    await supabase.from("orders").delete().eq("id", order.id);
+    throw new Error(`Failed to seed order item: ${itemError.message}`);
+  }
+  return { id: order.id };
+}
+
 export async function setOrderStatus(
   orderId: string,
   status: Database["public"]["Enums"]["order_status"],

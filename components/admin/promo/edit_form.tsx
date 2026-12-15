@@ -20,6 +20,7 @@ type EditValues = {
   discountValue: string;
   expiresAt: string;
   maxUses: string;
+  maxUsesPerCustomer: string;
   isActive: boolean;
 };
 
@@ -53,6 +54,7 @@ export function EditPromoCodeDialog({ promoCode, onUpdated }: EditPromoCodeDialo
           ? new Date(promoCode.expires_at).toISOString().slice(0, 16)
           : "",
         maxUses: promoCode.max_uses?.toString() || "",
+        maxUsesPerCustomer: promoCode.max_uses_per_customer?.toString() || "",
         isActive: promoCode.is_active,
       }}
       submitLabel="Save Changes"
@@ -106,6 +108,9 @@ export function EditPromoCodeDialog({ promoCode, onUpdated }: EditPromoCodeDialo
             : null,
           expires_at: values.expiresAt || null,
           max_uses: values.maxUses ? parseInt(values.maxUses, 10) : null,
+          max_uses_per_customer: values.maxUsesPerCustomer
+            ? parseInt(values.maxUsesPerCustomer, 10)
+            : null,
           is_active: values.isActive,
         });
         if (!result.success) {
@@ -227,6 +232,23 @@ export function EditPromoCodeDialog({ promoCode, onUpdated }: EditPromoCodeDialo
               />
               <p className="text-xs text-muted-foreground">
                 Maximum number of times this code can be used (leave empty for unlimited)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor={`max-uses-per-customer-${promoCode.id}`}>Uses per customer</Label>
+              <Input
+                id={`max-uses-per-customer-${promoCode.id}`}
+                type="number"
+                min="1"
+                value={values.maxUsesPerCustomer}
+                onChange={(e) =>
+                  setValues((prev) => ({ ...prev, maxUsesPerCustomer: e.target.value }))
+                }
+                placeholder="1"
+              />
+              <p className="text-xs text-muted-foreground">
+                How many orders one customer can use it on (by account, or email for guests). Leave empty for unlimited.
               </p>
             </div>
           </div>

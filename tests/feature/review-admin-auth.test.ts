@@ -12,6 +12,7 @@ vi.mock("@/services/profile.service", () => ({
 }));
 
 vi.mock("@/repositories/review.repository", () => ({
+  hasReceivedProduct: vi.fn(),
   createReview: vi.fn(),
   createReviewForAdmin: vi.fn(),
   getProductReviews: vi.fn(),
