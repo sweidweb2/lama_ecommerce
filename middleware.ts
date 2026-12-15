@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/guest-session.constants";
 import { resolveGuestSessionCookie } from "@/lib/auth/apply-guest-session-cookie";
 import { isInvalidRefreshTokenError } from "@/lib/auth/refresh-token";
+import { EMAIL_CHANGE_FLOW } from "@/lib/auth/login-banner";
 import type { Profile } from "@/types/user";
 import {
   SESSION_PROFILE_HEADER,
@@ -196,8 +197,18 @@ export async function middleware(request: NextRequest) {
   if (isAuthEntryPage) {
     const { profile, user, response } = await getSessionWithProfile(request);
     if (user && profile?.is_active) {
-      const destination =
-        profile.role === ROLES.ADMIN ? ROUTES.ADMIN_HOME : ROUTES.HOME;
+      const isAdmin = profile.role === ROLES.ADMIN;
+      // Signed in and coming back from an email-change link: show the account
+      // page (where the current email is listed) instead of the home page.
+      const fromEmailChange =
+        request.nextUrl.searchParams.get("reason") === EMAIL_CHANGE_FLOW;
+      const destination = fromEmailChange
+        ? isAdmin
+          ? ROUTES.ADMIN_ACCOUNT
+          : ROUTES.ACCOUNT
+        : isAdmin
+          ? ROUTES.ADMIN_HOME
+          : ROUTES.HOME;
       const redirectResponse = NextResponse.redirect(
         new URL(destination, request.url),
       );

@@ -155,4 +155,31 @@ describe("GET /auth/callback", () => {
     expect(location).toContain(ROUTES.LOGIN);
     expect(location).toContain("error=auth_callback_error");
   });
+
+  it("explains an email-change link that could not sign in here", async () => {
+    exchangeCodeForSession.mockResolvedValue({
+      error: { message: "code verifier not found" },
+    });
+
+    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const response = await GET(
+      new NextRequest(
+        "http://localhost/auth/callback?code=x&next=/account&flow=email_change",
+      ),
+    );
+
+    const location = response.headers.get("location") ?? "";
+    expect(location).toContain(ROUTES.LOGIN);
+    expect(location).toContain("reason=email_change");
+    expect(location).not.toContain("auth_callback_error");
+  });
+
+  it("explains an email-change link with no code (other inbox still pending)", async () => {
+    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const response = await GET(
+      new NextRequest("http://localhost/auth/callback?next=/account&flow=email_change"),
+    );
+    expect(response.headers.get("location") ?? "").toContain("reason=email_change");
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
+  });
 });

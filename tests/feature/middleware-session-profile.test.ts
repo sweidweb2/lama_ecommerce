@@ -102,4 +102,21 @@ describe("middleware session-profile header", () => {
     const res = await middleware(new NextRequest("https://shop.test/admin/products"));
     expect(res.headers.get("location")).toContain("/auth/login");
   });
+
+  it("sends a signed-in user back from an email-change link to their account page", async () => {
+    profileRow = { id: "p2", role: "user", is_active: true };
+    const { middleware } = await import("@/middleware");
+    const res = await middleware(
+      new NextRequest("https://shop.test/auth/login?reason=email_change"),
+    );
+    expect(res.headers.get("location")).toBe("https://shop.test/account");
+  });
+
+  it("sends a signed-in admin back from an email-change link to the admin account page", async () => {
+    const { middleware } = await import("@/middleware");
+    const res = await middleware(
+      new NextRequest("https://shop.test/auth/login?reason=email_change"),
+    );
+    expect(res.headers.get("location")).toBe("https://shop.test/admin/account");
+  });
 });

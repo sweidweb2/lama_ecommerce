@@ -39,7 +39,7 @@ describe("changeEmailService", () => {
     });
     expect(updateEmail).toHaveBeenCalledWith(
       "new@example.com",
-      "https://shop.test/auth/callback?next=%2Fadmin%2Faccount",
+      "https://shop.test/auth/callback?next=%2Fadmin%2Faccount&flow=email_change",
     );
   });
 
@@ -57,7 +57,7 @@ describe("changeEmailService", () => {
 
     expect(updateEmail).toHaveBeenCalledWith(
       "new@example.com",
-      "https://shop.test/auth/callback?next=%2Faccount",
+      "https://shop.test/auth/callback?next=%2Faccount&flow=email_change",
     );
   });
 
