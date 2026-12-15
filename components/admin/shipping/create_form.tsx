@@ -46,7 +46,7 @@ export function CreateShippingZoneDialog({
         const result = await createShippingZoneAction({
           name: values.name.trim(),
           estimated_time: values.estimatedTime.trim() || null,
-          fee: values.fee ? parseFloat(values.fee) : null,
+          fee: values.fee.trim() === "" ? null : parseFloat(values.fee),
         });
         if (!result.success) {
           return { success: false, error: result.error };
@@ -103,7 +103,7 @@ export function CreateShippingZoneDialog({
               required
             />
             <p className="text-xs text-muted-foreground">
-              Enter the shipping fee for this zone
+              Enter the shipping fee for this zone (0 for free shipping)
             </p>
           </div>
         </>

@@ -11,10 +11,12 @@ import {
   deleteAuthUserByEmail,
   deleteProductQuestion,
   deleteProductQuestionsContaining,
+  deleteOrderById,
   deleteReviewsForUserProduct,
   e2eDbReady,
   getProductBySlug,
   seedApprovedQa,
+  seedDeliveredOrderForProduct,
 } from "./helpers/db";
 import { requireOrSkip } from "./helpers/skip";
 
@@ -31,6 +33,7 @@ test.describe("Block 12 — reviews & Q&A", () => {
     requireOrSkip(e2eDbReady(), "Needs Supabase service role for review cleanup");
 
     const customer = await createUniqueE2eCustomer("e2e-rev");
+    let deliveredOrderId: string | null = null;
     try {
       await logoutIfPossible(page);
       await loginViaUi(page, customer.email, customer.password);
@@ -47,6 +50,14 @@ test.describe("Block 12 — reviews & Q&A", () => {
       const marker = `e2e-qa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       await deleteReviewsForUserProduct(customer.userId, product!.id);
       await deleteProductQuestionsContaining(product!.id, marker);
+      // Reviews need a delivered order containing the product.
+      deliveredOrderId = (
+        await seedDeliveredOrderForProduct({
+          userId: customer.userId,
+          email: customer.email,
+          productId: product!.id,
+        })
+      ).id;
 
       await page.reload();
       await expect(
@@ -89,6 +100,9 @@ test.describe("Block 12 — reviews & Q&A", () => {
       await page.goto(`/products/${slug}`);
       await expect(page.getByText(marker)).toHaveCount(0);
     } finally {
+      if (deliveredOrderId) {
+        await deleteOrderById(deliveredOrderId).catch(() => undefined);
+      }
       await deleteAuthUserByEmail(customer.email).catch(() => undefined);
     }
   });

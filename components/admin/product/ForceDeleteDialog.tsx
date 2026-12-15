@@ -51,20 +51,6 @@ function lossLines(p: ForceDeletePreview): string[] {
         : `${plural(p.images, "photo")} linked to this variant, including the files`,
     )
   }
-  if (p.orders_to_delete > 0) {
-    lines.push(
-      p.orders_to_delete === 1
-        ? "1 order that only contains this item, with its payment and shipment records"
-        : `${p.orders_to_delete} orders that only contain this item, with their payment and shipment records`,
-    )
-  }
-  if (p.orders_to_annotate > 0) {
-    lines.push(
-      p.orders_to_annotate === 1
-        ? "This item's lines in 1 other order. That order stays, its amounts are not changed, and it gets a note about the deleted item"
-        : `This item's lines in ${p.orders_to_annotate} other orders. Those orders stay, their amounts are not changed, and they get a note about the deleted item`,
-    )
-  }
   if (p.cart_items > 0) lines.push(`${plural(p.cart_items, "customer cart entry", "customer cart entries")}`)
   if (p.wishlist_items > 0) lines.push(`${plural(p.wishlist_items, "wishlist entry", "wishlist entries")}`)
   if (p.reviews > 0) lines.push(`${plural(p.reviews, "review")}`)
@@ -235,13 +221,20 @@ export function ForceDeleteDialog({
                 <p>Nothing else is linked to it.</p>
               )}
             </div>
+            {preview.orders_affected > 0 && (
+              <p className="text-muted-foreground" data-testid="force-delete-orders-kept">
+                {preview.orders_affected === 1
+                  ? "1 past order contains this item. It is kept with all its lines, payment and amounts; the line keeps the product name, options and price but no longer links to the product."
+                  : `${preview.orders_affected} past orders contain this item. They are kept with all their lines, payments and amounts; the lines keep the product name, options and price but no longer link to the product.`}
+              </p>
+            )}
             {preview.is_last_variant && (
               <p className="text-amber-700">
                 This is the product&apos;s last variant. The product will have no sizes or colors left to sell.
               </p>
             )}
             <p className="text-muted-foreground">
-              Sales reports and bestsellers will no longer include it. This can&apos;t be undone.
+              Revenue totals don&apos;t change, but best-seller lists will no longer show it. This can&apos;t be undone.
             </p>
             <div className="space-y-2">
               <label htmlFor="force-delete-confirm" className="block font-medium text-foreground">

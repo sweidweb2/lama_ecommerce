@@ -20,6 +20,7 @@ export type AdminPromoCode = {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer?: number | null;
   use_count: number;
   is_active: boolean;
   created_at?: string;
@@ -35,6 +36,7 @@ type CreateValues = {
   discountValue: string;
   expiresAt: string;
   maxUses: string;
+  maxUsesPerCustomer: string;
   isActive: boolean;
 };
 
@@ -44,6 +46,7 @@ const INITIAL: CreateValues = {
   discountValue: "",
   expiresAt: "",
   maxUses: "",
+  maxUsesPerCustomer: "",
   isActive: true,
 };
 
@@ -115,6 +118,9 @@ export function CreatePromoCodeDialog({ onCreated }: CreatePromoCodeDialogProps)
             : null,
           expires_at: values.expiresAt || null,
           max_uses: values.maxUses ? parseInt(values.maxUses, 10) : null,
+          max_uses_per_customer: values.maxUsesPerCustomer
+            ? parseInt(values.maxUsesPerCustomer, 10)
+            : null,
           is_active: values.isActive,
         });
         if (!result.success) {
@@ -236,6 +242,23 @@ export function CreatePromoCodeDialog({ onCreated }: CreatePromoCodeDialogProps)
               />
               <p className="text-xs text-muted-foreground">
                 Maximum number of times this code can be used (leave empty for unlimited)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="max-uses-per-customer">Uses per customer</Label>
+              <Input
+                id="max-uses-per-customer"
+                type="number"
+                min="1"
+                value={values.maxUsesPerCustomer}
+                onChange={(e) =>
+                  setValues((prev) => ({ ...prev, maxUsesPerCustomer: e.target.value }))
+                }
+                placeholder="1"
+              />
+              <p className="text-xs text-muted-foreground">
+                How many orders one customer can use it on (by account, or email for guests). Leave empty for unlimited.
               </p>
             </div>
           </div>

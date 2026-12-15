@@ -9,6 +9,7 @@ export interface PromoCodeRow {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer: number | null;
   use_count: number;
   is_active: boolean;
   created_at: string;
@@ -20,6 +21,7 @@ export interface CreatePromoCodeInput {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer?: number | null;
   is_active: boolean;
 }
 
@@ -30,6 +32,7 @@ export interface UpdatePromoCodeInput {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer?: number | null;
   is_active: boolean;
 }
 
@@ -77,6 +80,7 @@ export async function createPromoCode(
         discount_value: input.discount_value,
         expires_at: expiresAt,
         max_uses: input.max_uses ?? null,
+        max_uses_per_customer: input.max_uses_per_customer ?? null,
         is_active: input.is_active ?? true,
       })
       .select()
@@ -114,6 +118,7 @@ export async function updatePromoCode(
         discount_value: input.discount_value,
         expires_at: expiresAt,
         max_uses: input.max_uses ?? null,
+        max_uses_per_customer: input.max_uses_per_customer ?? null,
         is_active: input.is_active,
       })
       .eq("id", input.id)

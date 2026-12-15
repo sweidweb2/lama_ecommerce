@@ -94,13 +94,10 @@ export function EditOrderDialog({
           };
         }
 
+        // Amounts, phone and email are fixed at checkout: only send status fields.
         const result = await updateOrderAction(order.id, {
           status: values.status,
           payment_status: values.paymentStatus,
-          // shipping_fee, discount, phone, and email are not editable
-          shipping_fee: order.shipping_fee ?? null,
-          discount: order.discount ?? null,
-          total: order.total ?? null,
         });
 
         if (!result.success) {
@@ -183,8 +180,9 @@ export function EditOrderDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Failed or refunded does not restore stock. Set status to
-                cancelled to restock.
+                Failed or refunded does not restore stock. Cancelling before
+                shipping or marking returned restocks items; a paid order that
+                is cancelled or returned is marked refunded.
               </p>
             </div>
           </div>

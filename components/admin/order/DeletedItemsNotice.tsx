@@ -3,8 +3,9 @@ import { formatDate, formatPrice } from "@/lib/utils"
 import type { OrderDeletedItem } from "@/types/force-delete"
 
 /**
- * Shown on an order that lost lines to a product/variant force delete.
- * The order's stored amounts were intentionally left unchanged.
+ * Shown on an order whose product/variant was later force-deleted from the
+ * catalog. The order keeps its lines and amounts; this only explains why a
+ * line no longer links to a product. (Older force deletes removed the line.)
  */
 export function DeletedItemsNotice({ items }: { items: OrderDeletedItem[] }) {
   if (items.length === 0) return null
@@ -20,8 +21,8 @@ export function DeletedItemsNotice({ items }: { items: OrderDeletedItem[] }) {
         <div className="min-w-0 space-y-2 text-sm">
           <p className="font-semibold">
             {items.length === 1
-              ? "An item in this order was permanently deleted"
-              : `${items.length} items in this order were permanently deleted`}
+              ? "A product in this order was deleted from the catalog"
+              : `${items.length} products in this order were deleted from the catalog`}
           </p>
           <ul className="space-y-1">
             {items.map((item) => {
@@ -34,13 +35,13 @@ export function DeletedItemsNotice({ items }: { items: OrderDeletedItem[] }) {
                   {item.price_snapshot != null && (
                     <span>, {formatPrice(item.price_snapshot)} each</span>
                   )}
-                  <span className="text-amber-700"> (deleted {formatDate(item.deleted_at)})</span>
+                  <span className="text-amber-700"> (removed from catalog {formatDate(item.deleted_at)})</span>
                 </li>
               )
             })}
           </ul>
           <p className="text-amber-800">
-            The order totals below were not changed, so they may not match the remaining items.
+            The order line and its price are kept. Orders changed by an older delete may show fewer lines than their totals.
           </p>
         </div>
       </div>

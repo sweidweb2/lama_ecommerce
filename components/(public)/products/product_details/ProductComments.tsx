@@ -22,6 +22,8 @@ interface ProductCommentsProps {
   productSlug: string
   reviews?: Review[]
   isAuthenticated: boolean
+  /** Viewer has a delivered order with this product (reviews need one). */
+  canReview?: boolean
 }
 
 /**
@@ -32,7 +34,7 @@ interface ProductCommentsProps {
  *
  * Features:
  * - Display approved reviews + viewer's own pending/rejected
- * - Submit new review (authenticated customers; one per product)
+ * - Submit new review (customers with a delivered order; one per product)
  * - Guest CTA to sign in before reviewing
  * - Admins cannot write storefront reviews
  */
@@ -41,6 +43,7 @@ export function ProductComments({
   productSlug,
   reviews = [],
   isAuthenticated,
+  canReview = false,
 }: ProductCommentsProps) {
   const router = useRouter()
   const { user, role } = useAuth()
@@ -186,6 +189,16 @@ export function ProductComments({
         <div className="space-y-4 rounded-lg border p-6">
           <p className="text-muted-foreground">{message}</p>
           {statusBadge(ownReview)}
+        </div>
+      )
+    }
+
+    if (!canReview) {
+      return (
+        <div className="space-y-4 rounded-lg border p-6">
+          <p className="text-muted-foreground">
+            You can review this product once an order containing it has been delivered.
+          </p>
         </div>
       )
     }

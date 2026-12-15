@@ -133,6 +133,8 @@ export interface PromoCode {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  /** Max orders per customer (account, or email for guests). null = unlimited. */
+  max_uses_per_customer: number | null;
   use_count: number;
   is_active: boolean;
   created_at: string;
