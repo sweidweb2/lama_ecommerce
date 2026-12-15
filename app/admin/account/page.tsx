@@ -4,6 +4,7 @@ import { getCurrentUserProfile } from "@/services/profile.service";
 import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
 import { EditProfileForm } from "@/components/account/EditProfileForm";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
+import { ChangeEmailForm } from "@/components/account/ChangeEmailForm";
 import {
   Card,
   CardContent,
@@ -15,7 +16,7 @@ import { ROUTES, loginRedirect } from "@/lib/constants/routes";
 
 export const metadata = {
   title: "Account | Admin",
-  description: "Update your admin name and password.",
+  description: "Update your admin name, login email, and password.",
 };
 
 export default async function AdminAccountPage() {
@@ -37,7 +38,7 @@ export default async function AdminAccountPage() {
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold">Account</h1>
         <p className="text-muted-foreground text-sm sm:text-base mt-2">
-          Update your name or password. Each change is saved separately.
+          Update your name, login email, or password. Each change is saved separately.
         </p>
         {user.email && (
           <p className="text-sm text-muted-foreground mt-1">{user.email}</p>
@@ -64,6 +65,18 @@ export default async function AdminAccountPage() {
           </CardHeader>
           <CardContent>
             <ChangePasswordForm />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Login email</CardTitle>
+            <CardDescription>
+              Enter your current password to request a new login email.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangeEmailForm />
           </CardContent>
         </Card>
       </div>

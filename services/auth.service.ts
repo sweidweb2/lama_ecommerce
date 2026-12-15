@@ -12,6 +12,7 @@ import {
   getOwnProfileAuth as repoGetOwnProfileAuth,
   resetPasswordForEmail as repoResetPasswordForEmail,
   updatePassword as repoUpdatePassword,
+  updateEmail as repoUpdateEmail,
 } from "@/repositories/auth.client.repository";
 import {
   changePasswordSchema,
@@ -209,6 +210,68 @@ export async function changePasswordService(input: {
       return {
         success: false,
         error: updateError.message ?? "Password update failed. Please try again.",
+      };
+    }
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "An unexpected error occurred",
+    };
+  }
+}
+
+/**
+ * Request a login-email change for a signed-in user.
+ * Re-auths with the current password, then asks Supabase to send a
+ * confirmation link. The email only changes after the link is confirmed
+ * (with "Secure email change" on, both old and new addresses must confirm).
+ * Call from a client component (browser session required).
+ */
+export async function changeEmailService(input: {
+  email: string;
+  newEmail: string;
+  currentPassword: string;
+  nextPath?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const email = input.email.trim().toLowerCase();
+    const newEmail = input.newEmail.trim().toLowerCase();
+
+    if (newEmail === email) {
+      return {
+        success: false,
+        error: "The new email is the same as your current email.",
+      };
+    }
+
+    const { error: signInError } = await repoSignIn({
+      email,
+      password: input.currentPassword,
+    });
+
+    if (signInError) {
+      return { success: false, error: "Current password is incorrect." };
+    }
+
+    const next = input.nextPath ?? ROUTES.ACCOUNT;
+    const redirectTo = `${window.location.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
+    const { error: updateError } = await repoUpdateEmail(newEmail, redirectTo);
+
+    if (updateError) {
+      const msg = updateError.message ?? "";
+      const code = (updateError as { code?: string }).code;
+      if (code === "email_exists" || /already (been )?registered/i.test(msg)) {
+        return {
+          success: false,
+          error: "This email is already used by another account.",
+        };
+      }
+      return {
+        success: false,
+        error: msg || "Email update failed. Please try again.",
       };
     }
 
