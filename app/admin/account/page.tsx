@@ -27,7 +27,7 @@ export default async function AdminAccountPage() {
   if (!profile) redirect(loginRedirect(ROUTES.ADMIN_ACCOUNT));
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-7xl">
       <AdminBreadcrumbs
         items={[
           { label: "Admin", href: "/admin" },
@@ -45,7 +45,8 @@ export default async function AdminAccountPage() {
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      {/* 1 column on mobile, 2 on tablet, all 3 sections on one row on desktop */}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Display name</CardTitle>
