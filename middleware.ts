@@ -30,10 +30,9 @@ function ensureGuestSessionCookie(
   return response;
 }
 
+/** Copy cookies (with their options: path, maxAge, httpOnly, …) between responses. */
 function copyCookies(from: NextResponse, to: NextResponse) {
-  from.cookies.getAll().forEach((cookie) => {
-    to.cookies.set(cookie.name, cookie.value);
-  });
+  from.cookies.getAll().forEach((cookie) => to.cookies.set(cookie));
 }
 
 /**
@@ -68,66 +67,59 @@ async function rejectInactiveApi(
   return jsonResponse;
 }
 
+type SessionProfile = Pick<Profile, "id" | "role" | "is_active">;
+
 /**
- * Refresh/validate the auth session on every request (writes cookies on response).
+ * Refresh/validate the auth session (writes cookies on the response).
  * Clears local session cookies when the refresh token is missing/invalid so
  * Server Components and the browser client do not keep retrying a dead token.
  */
-type SessionProfile = Pick<Profile, "id" | "role" | "is_active">;
-
-async function refreshSession(
-  request: NextRequest,
-  { withProfile = true }: { withProfile?: boolean } = {},
-) {
+async function refreshSession(request: NextRequest) {
   const { supabase, response, requestHeaders } =
     createSupabaseMiddlewareClient(request);
+  const base = { supabase, response, requestHeaders };
 
   try {
     // getClaims verifies the JWT locally when the project uses asymmetric
     // signing keys (no Auth-server round trip); it falls back to a server
     // check otherwise. It also refreshes an expiring session.
-    const { data: claimsData, error: authError } =
-      await supabase.auth.getClaims();
+    const { data, error } = await supabase.auth.getClaims();
 
-    if (isInvalidRefreshTokenError(authError)) {
+    if (isInvalidRefreshTokenError(error)) {
       await supabase.auth.signOut({ scope: "local" });
-      return { profile: null, user: null, response, supabase, requestHeaders };
+      return { ...base, user: null };
     }
 
-    const userId = claimsData?.claims?.sub;
-    if (authError || !userId) {
-      return { profile: null, user: null, response, supabase, requestHeaders };
-    }
-    const user = { id: userId };
-
-    // Routes that only need the session refreshed skip the profile query.
-    if (!withProfile) {
-      return { profile: null, user, response, supabase, requestHeaders };
-    }
-
-    // role + is_active drive routing; id is forwarded to admin pages.
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, role, is_active")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (profileError || !profile) {
-      return { profile: null, user, response, supabase, requestHeaders };
-    }
-
-    return {
-      profile: profile as SessionProfile,
-      user,
-      response,
-      supabase,
-      requestHeaders,
-    };
+    const userId = data?.claims?.sub;
+    if (error || !userId) return { ...base, user: null };
+    return { ...base, user: { id: userId } };
   } catch (err) {
     if (isInvalidRefreshTokenError(err as { message?: string })) {
       await supabase.auth.signOut({ scope: "local" });
     }
-    return { profile: null, user: null, response, supabase, requestHeaders };
+    return { ...base, user: null };
+  }
+}
+
+/**
+ * Refresh the session and load the caller's role + is_active (+ id, which is
+ * forwarded to admin pages). Returns supabase so inactive handling can sign
+ * out on the same client.
+ */
+async function getSessionWithProfile(request: NextRequest) {
+  const session = await refreshSession(request);
+  if (!session.user) return { ...session, profile: null };
+
+  try {
+    const { data, error } = await session.supabase
+      .from("profiles")
+      .select("id, role, is_active")
+      .eq("user_id", session.user.id)
+      .maybeSingle();
+    if (error || !data) return { ...session, profile: null };
+    return { ...session, profile: data as SessionProfile };
+  } catch {
+    return { ...session, profile: null };
   }
 }
 
@@ -155,16 +147,8 @@ async function forwardSessionProfile(
   const cookieHeader = request.headers.get("cookie");
   if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
   const next = NextResponse.next({ request: { headers: requestHeaders } });
-  response.cookies.getAll().forEach((cookie) => next.cookies.set(cookie));
+  copyCookies(response, next);
   return next;
-}
-
-/**
- * Middleware helper: Get the current user's profile and role from session.
- * Returns supabase so inactive handling can sign out on the same client.
- */
-async function getProfileFromSession(request: NextRequest) {
-  return refreshSession(request);
 }
 
 export async function middleware(request: NextRequest) {
@@ -174,13 +158,13 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api")) {
     if (pathname.startsWith("/api/auth")) {
       // Refresh/clear auth cookies so profile endpoints see a consistent session
-      const { response } = await refreshSession(request, { withProfile: false });
+      const { response } = await refreshSession(request);
       return response;
     }
 
     if (pathname.startsWith("/api/admin")) {
       const { profile, user, response, supabase, requestHeaders } =
-        await getProfileFromSession(request);
+        await getSessionWithProfile(request);
 
       if (!user || !profile) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -198,7 +182,7 @@ export async function middleware(request: NextRequest) {
     }
 
     // Other /api/* — still refresh so stale tokens are cleared
-    const { response } = await refreshSession(request, { withProfile: false });
+    const { response } = await refreshSession(request);
     return response;
   }
 
@@ -210,14 +194,14 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(`${ROUTES.SIGNUP}/`);
 
   if (isAuthEntryPage) {
-    const { profile, user, response } = await getProfileFromSession(request);
+    const { profile, user, response } = await getSessionWithProfile(request);
     if (user && profile?.is_active) {
       const destination =
         profile.role === ROLES.ADMIN ? ROUTES.ADMIN_HOME : ROUTES.HOME;
       const redirectResponse = NextResponse.redirect(
         new URL(destination, request.url),
       );
-      // Preserve any session cookies refreshed by getProfileFromSession
+      // Preserve any session cookies refreshed by getSessionWithProfile
       copyCookies(response, redirectResponse);
       return redirectResponse;
     }
@@ -232,13 +216,13 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/search");
 
   if (isPublicRoute) {
-    const { response } = await refreshSession(request, { withProfile: false });
+    const { response } = await refreshSession(request);
     return ensureGuestSessionCookie(request, response);
   }
 
   // Cart — guests and customers only; admins are redirected to the panel
   if (pathname.startsWith("/cart")) {
-    const { profile, user, response } = await getProfileFromSession(request);
+    const { profile, user, response } = await getSessionWithProfile(request);
     if (user && profile?.is_active && profile.role === ROLES.ADMIN) {
       const redirectResponse = NextResponse.redirect(
         new URL(ROUTES.ADMIN_HOME, request.url),
@@ -251,7 +235,7 @@ export async function middleware(request: NextRequest) {
 
   // Wishlist — guests and customers only; admins are redirected to the panel
   if (pathname.startsWith("/wishlist")) {
-    const { profile, user, response } = await getProfileFromSession(request);
+    const { profile, user, response } = await getSessionWithProfile(request);
     if (user && profile?.is_active && profile.role === ROLES.ADMIN) {
       const redirectResponse = NextResponse.redirect(
         new URL(ROUTES.ADMIN_HOME, request.url),
@@ -267,14 +251,14 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/orders") ||
     pathname.startsWith("/order_details")
   ) {
-    const { response } = await refreshSession(request, { withProfile: false });
+    const { response } = await refreshSession(request);
     return ensureGuestSessionCookie(request, response);
   }
 
   // Account routes - customers only; admins use /admin/account
   if (pathname.startsWith("/account")) {
     const { profile, user, response, supabase } =
-      await getProfileFromSession(request);
+      await getSessionWithProfile(request);
 
     if (!user || !profile) {
       const loginUrl = new URL(ROUTES.LOGIN, request.url);
@@ -301,7 +285,7 @@ export async function middleware(request: NextRequest) {
   // /profile* redirects to /account; still require auth + is_active
   if (pathname.startsWith("/profile")) {
     const { profile, user, response, supabase } =
-      await getProfileFromSession(request);
+      await getSessionWithProfile(request);
 
     if (!user || !profile) {
       const loginUrl = new URL(ROUTES.LOGIN, request.url);
@@ -319,7 +303,7 @@ export async function middleware(request: NextRequest) {
   // Admin routes - require active admin role
   if (pathname.startsWith("/admin")) {
     const { profile, user, response, supabase, requestHeaders } =
-      await getProfileFromSession(request);
+      await getSessionWithProfile(request);
 
     if (!user || !profile) {
       const loginUrl = new URL(ROUTES.LOGIN, request.url);
@@ -339,7 +323,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Default: allow access (for any other routes)
-  const { response } = await refreshSession(request, { withProfile: false });
+  const { response } = await refreshSession(request);
   return response;
 }
 

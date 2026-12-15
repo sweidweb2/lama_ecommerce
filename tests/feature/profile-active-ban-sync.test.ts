@@ -75,15 +75,15 @@ describe("is_active <-> auth ban sync", () => {
     expect(setAuthUserBlocked).not.toHaveBeenCalled();
   });
 
-  it("still returns the saved profile if the ban sync fails", async () => {
+  it("returns the saved profile plus a warning if the ban sync fails", async () => {
     updateProfileById.mockResolvedValue({ ...target, is_active: false });
     setAuthUserBlocked.mockResolvedValue({ ok: false, error: "boom" });
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { updateProfileAdmin } = await import("@/services/profile.service");
 
-    await expect(
-      updateProfileAdmin("profile-2", { is_active: false }),
-    ).resolves.toMatchObject({ id: "profile-2" });
+    const result = await updateProfileAdmin("profile-2", { is_active: false });
+    expect(result?.profile).toMatchObject({ id: "profile-2" });
+    expect(result?.warning).toMatch(/sign-in access could not be updated/);
     errorSpy.mockRestore();
   });
 

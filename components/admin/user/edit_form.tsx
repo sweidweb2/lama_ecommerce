@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -74,6 +75,7 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
             error: result?.error ?? "Update failed",
           };
         }
+        if (result.warning) toast.warning(result.warning);
 
         if (wantsPasswordChange) {
           const pwResult = await resetUserPasswordAction(user.id, {

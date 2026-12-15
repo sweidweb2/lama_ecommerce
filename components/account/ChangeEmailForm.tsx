@@ -54,6 +54,7 @@ export function ChangeEmailForm({ onSuccess }: ChangeEmailFormProps) {
       email,
       newEmail: data.newEmail,
       currentPassword: data.currentPassword,
+      origin: window.location.origin,
       nextPath: pathname,
     });
 

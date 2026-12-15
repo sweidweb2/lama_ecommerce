@@ -240,6 +240,9 @@ export async function changeEmailService(input: {
   email: string;
   newEmail: string;
   currentPassword: string;
+  /** Site origin for the confirmation link, e.g. window.location.origin */
+  origin: string;
+  /** Page to land on after confirming (defaults to the account page) */
   nextPath?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
@@ -263,7 +266,7 @@ export async function changeEmailService(input: {
     }
 
     const next = input.nextPath ?? ROUTES.ACCOUNT;
-    const redirectTo = `${window.location.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
+    const redirectTo = `${input.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
     const { error: updateError } = await repoUpdateEmail(newEmail, redirectTo);
 
     if (updateError) {

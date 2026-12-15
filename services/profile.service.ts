@@ -132,8 +132,23 @@ export async function updateOwnProfile(
   return updateProfileById(profile.id, { full_name: fullName });
 }
 
+/** Shown when the profile saved but Supabase Auth could not be updated to match. */
+export const AUTH_SYNC_WARNING =
+  "Saved, but sign-in access could not be updated. Toggle the status again to retry.";
+
+export type UpdateProfileAdminResult = {
+  profile: Profile;
+  /** Set when is_active saved but the Auth ban could not be synced. */
+  warning?: string;
+};
+
 /**
- * Update a profile (full_name, role, is_active/status) as admin. Fails if caller is not admin.
+ * Update a profile (full_name, role, is_active/status) as admin. Returns null
+ * if the caller is not admin or the update failed.
+ *
+ * When is_active changes, Supabase Auth is kept in sync: inactive accounts are
+ * banned (no sign-in or token refresh), reactivated ones are unbanned. If that
+ * sync fails the profile change is kept and a warning is returned for the UI.
  */
 export async function updateProfileAdmin(
   profileId: string,
@@ -142,30 +157,30 @@ export async function updateProfileAdmin(
     role?: ProfileRole;
     is_active?: boolean;
   },
-): Promise<Profile | null> {
+): Promise<UpdateProfileAdminResult | null> {
   try {
     await requireAdmin();
   } catch {
     return null;
   }
-  const updated = await updateProfileById(profileId, updates);
+  const profile = await updateProfileById(profileId, updates);
+  if (!profile) return null;
 
-  // Keep Supabase Auth in sync with is_active: block sign-in and token
-  // refresh for inactive accounts, unblock on reactivation.
-  if (updated && updates.is_active !== undefined && updated.user_id) {
-    const sync = await setAuthUserBlocked(updated.user_id, !updates.is_active);
+  if (updates.is_active !== undefined && profile.user_id) {
+    const sync = await setAuthUserBlocked(profile.user_id, !updates.is_active);
     if (!sync.ok) {
       console.error(
         `Profile ${profileId} is_active=${updates.is_active} saved, but auth ban sync failed: ${sync.error}`,
       );
+      return { profile, warning: AUTH_SYNC_WARNING };
     }
   }
 
-  return updated;
+  return { profile };
 }
 
 export type CreateUserAdminResult =
-  | { ok: true; data: AdminProfileRow }
+  | { ok: true; data: AdminProfileRow; warning?: string }
   | { ok: false; error: string };
 
 /**
@@ -196,17 +211,20 @@ export async function createUserAdmin(params: {
 
   if (!result.ok) return { ok: false, error: result.error };
 
+  let warning: string | undefined;
   if (!is_active) {
     const sync = await setAuthUserBlocked(result.user_id, true);
     if (!sync.ok) {
       console.error(
         `User ${result.user_id} created inactive, but auth ban failed: ${sync.error}`,
       );
+      warning = AUTH_SYNC_WARNING;
     }
   }
 
   return {
     ok: true,
+    ...(warning ? { warning } : {}),
     data: {
       id: result.profile.id,
       user_id: result.user_id,
