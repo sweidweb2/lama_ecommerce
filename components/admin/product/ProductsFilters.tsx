@@ -48,7 +48,7 @@ export function ProductsFilters({
         key: "category",
         label: "Category",
         allValue: "all",
-        className: "w-[180px]",
+        className: "min-w-0",
         options: categories.map((category) => ({
           value: category.id,
           label: category.is_active
@@ -61,7 +61,7 @@ export function ProductsFilters({
         key: "brand",
         label: "Brand",
         allValue: "all",
-        className: "w-[180px]",
+        className: "min-w-0",
         options: brands.map((brand) => ({
           value: brand.id,
           label: brand.name,
@@ -72,7 +72,7 @@ export function ProductsFilters({
         key: "active",
         label: "Status",
         allValue: "all",
-        className: "w-[150px]",
+        className: "min-w-0",
         options: [
           { value: "true", label: "Active" },
           { value: "false", label: "Inactive" },
@@ -83,7 +83,7 @@ export function ProductsFilters({
         key: "stock",
         label: "Stock",
         allValue: "all",
-        className: "w-[150px]",
+        className: "min-w-0",
         options: [
           { value: "low", label: "Low stock" },
           { value: "out", label: "Out of stock" },
@@ -133,7 +133,8 @@ export function ProductsFilters({
       onClear={clear}
       showClear={hasActiveFilters}
       clearLabel="Clear Filters"
-      className="flex flex-wrap gap-4 items-end"
+      // Even columns: 1 on mobile, 2 on tablet, 4 + Clear button on desktop.
+      className="grid grid-cols-1 items-end gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
     />
   );
 }
