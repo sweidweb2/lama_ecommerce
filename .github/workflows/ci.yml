@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   quality:
@@ -31,3 +32,53 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
           SUPABASE_SERVICE_ROLE_KEY: test-service-role-key
+
+  # Applies supabase/migrations to the remote project.
+  # Pull requests: dry run only (shows what would be applied).
+  # Push to main: real `supabase db push`, only after `quality` passes.
+  migrate:
+    needs: quality
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: supabase-migrate
+      cancel-in-progress: false
+    env:
+      SUPABASE_PROJECT_REF: hfdykkjjexvvvciexwvi
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST || 'aws-0-ap-northeast-1.pooler.supabase.com' }}
+      APPLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Check secret
+        id: secret
+        run: |
+          if [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::warning::SUPABASE_DB_PASSWORD secret is not set; skipping migrations."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secret.outputs.ok == 'true'
+
+      - uses: supabase/setup-cli@v1
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          version: 2.122.1  # v2 stable; v3 rejects [inbucket] in supabase/config.toml
+
+      - name: Resolve database URL
+        if: steps.secret.outputs.ok == 'true'
+        run: scripts/ci/supabase-db-url.sh
+
+      - name: Migration status (local vs remote)
+        if: steps.secret.outputs.ok == 'true'
+        run: supabase migration list --db-url "$SUPABASE_DB_URL"
+
+      - name: Dry run
+        if: steps.secret.outputs.ok == 'true'
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
+
+      - name: Apply migrations
+        if: steps.secret.outputs.ok == 'true' && env.APPLY == 'true'
+        run: supabase db push --db-url "$SUPABASE_DB_URL"

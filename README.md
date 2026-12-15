@@ -46,6 +46,11 @@ supabase link --project-ref <your-project-ref>
 npm run db:migrate:remote
 ```
 
+**CI (automatic)**: the `migrate` job in `.github/workflows/ci.yml` runs after lint/tests/build pass.
+On pull requests it only does a dry run; on pushes to `main` it runs `supabase db push`.
+It needs the repo secret `SUPABASE_DB_PASSWORD`. It connects through the Tokyo session pooler (`aws-0-ap-northeast-1`);
+override with the repo variable `SUPABASE_POOLER_HOST`.
+
 **Local stack**
 
 ```bash
