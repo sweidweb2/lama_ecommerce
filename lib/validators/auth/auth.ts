@@ -45,6 +45,17 @@ export const accountChangePasswordSchema = z
     path: ["confirmPassword"],
   });
 
+/** Logged-in login-email change — requires current password for re-auth. */
+export const accountChangeEmailSchema = z.object({
+  newEmail: z
+    .string()
+    .trim()
+    .email({ message: "Please enter a valid email address." }),
+  currentPassword: z
+    .string()
+    .min(1, { message: "Current password is required." }),
+});
+
 export const requestPasswordResetSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address." }),
 });
@@ -55,6 +66,7 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type AccountChangePasswordInput = z.infer<
   typeof accountChangePasswordSchema
 >;
+export type AccountChangeEmailInput = z.infer<typeof accountChangeEmailSchema>;
 export type RequestPasswordResetInput = z.infer<
   typeof requestPasswordResetSchema
 >;

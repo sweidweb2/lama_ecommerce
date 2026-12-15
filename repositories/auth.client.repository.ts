@@ -77,6 +77,18 @@ export async function updatePassword(newPassword: string) {
 }
 
 /**
+ * Request a login-email change for the current user (client-side only).
+ * Supabase emails a confirmation link; the email only changes once confirmed.
+ * redirectTo should point at /auth/callback?next=<account page>.
+ */
+export async function updateEmail(newEmail: string, redirectTo: string) {
+  return supabase.auth.updateUser(
+    { email: newEmail },
+    { emailRedirectTo: redirectTo },
+  );
+}
+
+/**
  * Send a password-recovery email (client-side only).
  * redirectTo should point at /auth/callback?next=/auth/reset-password/confirm.
  */

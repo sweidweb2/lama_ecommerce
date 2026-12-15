@@ -5,6 +5,7 @@ import { getAddressesByUserId } from "@/services/address.service";
 import { ProfileHeader } from "@/components/(public)/profile/ProfileHeader";
 import { AddressList } from "@/components/account/AddressList";
 import { ChangePasswordDialog } from "@/components/account/ChangePasswordDialog";
+import { ChangeEmailDialog } from "@/components/account/ChangeEmailDialog";
 import { EditProfileDialog } from "@/components/account/EditProfileDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPin } from "lucide-react";
@@ -12,7 +13,7 @@ import { ROUTES, loginRedirect } from "@/lib/constants/routes";
 
 export const metadata = {
   title: "My Account",
-  description: "Manage your profile, password, and addresses.",
+  description: "Manage your profile, login email, password, and addresses.",
 };
 
 export default async function AccountProfilePage() {
@@ -33,15 +34,16 @@ export default async function AccountProfilePage() {
           My Account
         </h1>
         <p className="text-muted-foreground mt-2">
-          Manage your profile, password, and addresses.
+          Manage your profile, login email, password, and addresses.
         </p>
       </div>
 
       <div className="space-y-8">
         <ProfileHeader profile={profile} email={user.email ?? null} />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <EditProfileDialog fullName={profile.full_name} />
+          <ChangeEmailDialog />
           <ChangePasswordDialog />
         </div>
 
