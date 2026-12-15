@@ -13,6 +13,8 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import { decryptOrderId, encryptOrderId } from '@/lib/utils/encryption'
 import type { OrderItem, Payment, Shipment } from '@/types/order'
 import { getAdminOrderDetails } from '@/services/order.service'
+import { getOrderDeletedItemsService } from '@/services/force_delete.service'
+import { DeletedItemsNotice } from '@/components/admin/order/DeletedItemsNotice'
 import {
   Package,
   CreditCard,
@@ -63,7 +65,10 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
     notFound()
   }
 
-  const details = await getAdminOrderDetails(orderId)
+  const [details, deletedItems] = await Promise.all([
+    getAdminOrderDetails(orderId),
+    getOrderDeletedItemsService(orderId),
+  ])
 
   if (!details) {
     notFound()
@@ -96,6 +101,8 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
             <DeleteOrderDialog order={order} showText redirectAfterDelete />
           </div>
         </div>
+
+        <DeletedItemsNotice items={deletedItems} />
 
         {/* Order Status Stepper */}
         <Card>
