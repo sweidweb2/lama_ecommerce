@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   getProductViewsByProductIdAction,
   getProductViewsStatsByProductIdAction,
@@ -40,6 +41,71 @@ interface ProductViewsTableProps {
 }
 
 const VIEWS_PER_PAGE = 25;
+const SKELETON_ROWS = 5;
+
+/** Placeholder matching ProductViewsStatCard while stats load. */
+function StatCardSkeleton({ borderColor }: { borderColor: string }) {
+  return (
+    <div
+      className="rounded-lg border bg-card p-6 shadow-sm relative overflow-hidden"
+      aria-hidden="true"
+    >
+      <div
+        className="absolute left-0 top-0 bottom-0 w-1 opacity-40"
+        style={{ backgroundColor: borderColor }}
+      />
+      <div className="flex items-center justify-between pl-4">
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-7 w-16" />
+          <Skeleton className="h-3 w-20" />
+        </div>
+        <Skeleton className="h-11 w-11 rounded-full" />
+      </div>
+    </div>
+  );
+}
+
+/** Placeholder rows matching the views table columns. */
+function ViewsTableSkeletonRows() {
+  return (
+    <>
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <TableRow key={i} aria-hidden="true">
+          <TableCell>
+            <Skeleton className="h-4 w-20" />
+          </TableCell>
+          <TableCell>
+            <Skeleton className="h-4 w-32" />
+          </TableCell>
+          <TableCell>
+            <Skeleton className="h-4 w-36" />
+          </TableCell>
+          <TableCell>
+            <Skeleton className="h-4 w-40" />
+          </TableCell>
+          <TableCell className="text-right">
+            <Skeleton className="ml-auto h-8 w-8" />
+          </TableCell>
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+function ViewsTableHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead className="w-[100px]">ID</TableHead>
+        <TableHead className="w-[200px]">User</TableHead>
+        <TableHead className="w-[200px]">Session ID</TableHead>
+        <TableHead className="w-[200px]">Viewed At</TableHead>
+        <TableHead className="w-[80px] text-right">Actions</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
 
 const EMPTY_STATS: ProductScopedViewsStats = {
   totalViews: 0,
@@ -53,6 +119,7 @@ const EMPTY_STATS: ProductScopedViewsStats = {
 export function ProductViewsTable({ productId }: ProductViewsTableProps) {
   const [views, setViews] = useState<AdminProductViewRow[]>([]);
   const [stats, setStats] = useState<ProductScopedViewsStats>(EMPTY_STATS);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -67,6 +134,7 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
   // Fetch stats once per product
   useEffect(() => {
     async function fetchStats() {
+      setStatsLoading(true);
       try {
         const statsResult =
           await getProductViewsStatsByProductIdAction(productId);
@@ -74,6 +142,8 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
       } catch (err) {
         console.error("Error fetching product view stats:", err);
         setStats(EMPTY_STATS);
+      } finally {
+        setStatsLoading(false);
       }
     }
 
@@ -146,15 +216,65 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
     sessionIdFilter !== "" ||
     viewerTypeFilter !== "all";
 
-  if (loading && views.length === 0) {
+  const statCards = (
+    <div className="grid gap-3 grid-cols-2">
+      {statsLoading ? (
+        <>
+          <StatCardSkeleton borderColor="#3b82f6" />
+          <StatCardSkeleton borderColor="#f59e0b" />
+        </>
+      ) : (
+        <>
+          <ProductViewsStatCard
+            title="Total Views"
+            value={formatNumber(stats.totalViews)}
+            description="All time"
+            icon={Eye}
+            borderColor="#3b82f6"
+          />
+          <ProductViewsStatCard
+            title="Unique Users"
+            value={formatNumber(stats.uniqueUsers)}
+            description="Registered"
+            icon={Users}
+            borderColor="#f59e0b"
+          />
+        </>
+      )}
+    </div>
+  );
+
+  // First load: skeleton for the whole section.
+  if (loading && views.length === 0 && !error) {
     return (
-      <Card>
+      <Card aria-busy="true">
         <CardHeader>
           <CardTitle>Product Views</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            Loading product views...
+        <CardContent className="space-y-4">
+          <span className="sr-only">Loading product views…</span>
+          {statCards}
+          <div className="flex flex-wrap gap-4 items-end" aria-hidden="true">
+            <div className="flex-1 min-w-[200px] space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="flex-1 min-w-[200px] space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="min-w-[150px] space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          </div>
+          <div className="rounded-md border">
+            <Table>
+              <ViewsTableHeader />
+              <TableBody>
+                <ViewsTableSkeletonRows />
+              </TableBody>
+            </Table>
           </div>
         </CardContent>
       </Card>
@@ -181,22 +301,7 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Statistics */}
-        <div className="grid gap-3 grid-cols-2">
-          <ProductViewsStatCard
-            title="Total Views"
-            value={formatNumber(stats.totalViews)}
-            description="All time"
-            icon={Eye}
-            borderColor="#3b82f6"
-          />
-          <ProductViewsStatCard
-            title="Unique Users"
-            value={formatNumber(stats.uniqueUsers)}
-            description="Registered"
-            icon={Users}
-            borderColor="#f59e0b"
-          />
-        </div>
+        {statCards}
 
         {/* Filters */}
         <div className="flex flex-wrap gap-4 items-end">
@@ -246,67 +351,63 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
         </div>
 
         {/* Table */}
-        {filteredViews.length === 0 ? (
+        {filteredViews.length === 0 && !loading ? (
           <div className="text-center py-8 text-muted-foreground">
             No product views found
           </div>
         ) : (
           <>
-            <div className="rounded-md border">
+            <div className="rounded-md border" aria-busy={loading}>
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[100px]">ID</TableHead>
-                    <TableHead className="w-[200px]">User</TableHead>
-                    <TableHead className="w-[200px]">Session ID</TableHead>
-                    <TableHead className="w-[200px]">Viewed At</TableHead>
-                    <TableHead className="w-[80px] text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
+                <ViewsTableHeader />
                 <TableBody>
-                  {filteredViews.map((view) => (
-                    <TableRow key={view.id}>
-                      <TableCell className="font-mono text-xs">
-                        <span
-                          className="truncate block max-w-[100px]"
-                          title={view.id}
-                        >
-                          {truncateText(view.id, 15)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className="truncate block max-w-[200px]"
-                          title={view.user_name || "Guest"}
-                        >
-                          {view.user_name || (
-                            <span className="text-muted-foreground">Guest</span>
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className="truncate block max-w-[200px] font-mono text-xs"
-                          title={view.session_id || "—"}
-                        >
-                          {view.session_id
-                            ? truncateText(view.session_id, 25)
-                            : "—"}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className="truncate block max-w-[200px]"
-                          title={formatViewedAtLong(view.viewed_at)}
-                        >
-                          {formatViewedAtLong(view.viewed_at)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <ProductViewDetailsDialog view={view} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {loading ? (
+                    <ViewsTableSkeletonRows />
+                  ) : (
+                    filteredViews.map((view) => (
+                      <TableRow key={view.id}>
+                        <TableCell className="font-mono text-xs">
+                          <span
+                            className="truncate block max-w-[100px]"
+                            title={view.id}
+                          >
+                            {truncateText(view.id, 15)}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className="truncate block max-w-[200px]"
+                            title={view.user_name || "Guest"}
+                          >
+                            {view.user_name || (
+                              <span className="text-muted-foreground">Guest</span>
+                            )}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className="truncate block max-w-[200px] font-mono text-xs"
+                            title={view.session_id || "—"}
+                          >
+                            {view.session_id
+                              ? truncateText(view.session_id, 25)
+                              : "—"}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className="truncate block max-w-[200px]"
+                            title={formatViewedAtLong(view.viewed_at)}
+                          >
+                            {formatViewedAtLong(view.viewed_at)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <ProductViewDetailsDialog view={view} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </div>
@@ -323,7 +424,7 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
                     variant="outline"
                     size="sm"
                     onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
+                    disabled={loading || currentPage === 1}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
@@ -346,6 +447,7 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
                             currentPage === pageNum ? "default" : "outline"
                           }
                           size="sm"
+                          disabled={loading}
                           onClick={() => handlePageChange(pageNum)}
                         >
                           {pageNum}
@@ -357,7 +459,7 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
                     variant="outline"
                     size="sm"
                     onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
+                    disabled={loading || currentPage === totalPages}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
