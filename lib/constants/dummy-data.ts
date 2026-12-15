@@ -89,7 +89,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[0],
         brand: DUMMY_BRANDS[0],
-        images: [{ id: 'img-1-1', product_id: 'prod-1-1', url_image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-1-1', product_id: 'prod-1-1', url_image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -111,7 +111,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[0],
         brand: DUMMY_BRANDS[0],
-        images: [{ id: 'img-1-2', product_id: 'prod-1-2', url_image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-1-2', product_id: 'prod-1-2', url_image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -133,7 +133,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[0],
         brand: DUMMY_BRANDS[0],
-        images: [{ id: 'img-1-3', product_id: 'prod-1-3', url_image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-1-3', product_id: 'prod-1-3', url_image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -155,7 +155,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[0],
         brand: DUMMY_BRANDS[0],
-        images: [{ id: 'img-1-4', product_id: 'prod-1-4', url_image: 'https://images.unsplash.com/photo-1563297007-0686b7003af7?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-1-4', product_id: 'prod-1-4', url_image: 'https://images.unsplash.com/photo-1563297007-0686b7003af7?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -177,7 +177,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[0],
         brand: DUMMY_BRANDS[0],
-        images: [{ id: 'img-1-5', product_id: 'prod-1-5', url_image: 'https://images.unsplash.com/photo-1595225476474-87563907a212?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-1-5', product_id: 'prod-1-5', url_image: 'https://images.unsplash.com/photo-1595225476474-87563907a212?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
 
@@ -201,7 +201,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[1],
         brand: DUMMY_BRANDS[1],
-        images: [{ id: 'img-2-1', product_id: 'prod-2-1', url_image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-2-1', product_id: 'prod-2-1', url_image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -223,7 +223,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[1],
         brand: DUMMY_BRANDS[1],
-        images: [{ id: 'img-2-2', product_id: 'prod-2-2', url_image: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-2-2', product_id: 'prod-2-2', url_image: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -245,7 +245,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[1],
         brand: DUMMY_BRANDS[1],
-        images: [{ id: 'img-2-4', product_id: 'prod-2-4', url_image: 'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-2-4', product_id: 'prod-2-4', url_image: 'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -267,7 +267,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[1],
         brand: DUMMY_BRANDS[1],
-        images: [{ id: 'img-2-5', product_id: 'prod-2-5', url_image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-2-5', product_id: 'prod-2-5', url_image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
 
@@ -291,7 +291,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[2],
         brand: null,
-        images: [{ id: 'img-3-1', product_id: 'prod-3-1', url_image: 'https://images.unsplash.com/photo-1449247709967-d4461a6a6103?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-3-1', product_id: 'prod-3-1', url_image: 'https://images.unsplash.com/photo-1449247709967-d4461a6a6103?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -313,7 +313,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[2],
         brand: null,
-        images: [{ id: 'img-3-2', product_id: 'prod-3-2', url_image: 'https://images.unsplash.com/photo-1581783898377-1c85bf937427?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-3-2', product_id: 'prod-3-2', url_image: 'https://images.unsplash.com/photo-1581783898377-1c85bf937427?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -335,7 +335,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[2],
         brand: null,
-        images: [{ id: 'img-3-3', product_id: 'prod-3-3', url_image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-3-3', product_id: 'prod-3-3', url_image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -357,7 +357,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[2],
         brand: null,
-        images: [{ id: 'img-3-4', product_id: 'prod-3-4', url_image: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-3-4', product_id: 'prod-3-4', url_image: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -379,7 +379,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[2],
         brand: null,
-        images: [{ id: 'img-3-5', product_id: 'prod-3-5', url_image: 'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-3-5', product_id: 'prod-3-5', url_image: 'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
 
@@ -403,7 +403,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[3],
         brand: null,
-        images: [{ id: 'img-4-1', product_id: 'prod-4-1', url_image: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-4-1', product_id: 'prod-4-1', url_image: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -425,7 +425,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[3],
         brand: null,
-        images: [{ id: 'img-4-2', product_id: 'prod-4-2', url_image: 'https://images.unsplash.com/photo-1617897903246-719242758050?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-4-2', product_id: 'prod-4-2', url_image: 'https://images.unsplash.com/photo-1617897903246-719242758050?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -447,7 +447,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[3],
         brand: null,
-        images: [{ id: 'img-4-3', product_id: 'prod-4-3', url_image: 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-4-3', product_id: 'prod-4-3', url_image: 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -469,7 +469,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[3],
         brand: null,
-        images: [{ id: 'img-4-4', product_id: 'prod-4-4', url_image: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-4-4', product_id: 'prod-4-4', url_image: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -491,7 +491,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[3],
         brand: null,
-        images: [{ id: 'img-4-5', product_id: 'prod-4-5', url_image: 'https://images.unsplash.com/photo-1541643600914-78b084683601?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-4-5', product_id: 'prod-4-5', url_image: 'https://images.unsplash.com/photo-1541643600914-78b084683601?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
 
@@ -515,7 +515,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[4],
         brand: null,
-        images: [{ id: 'img-5-1', product_id: 'prod-5-1', url_image: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-5-1', product_id: 'prod-5-1', url_image: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -537,7 +537,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[4],
         brand: null,
-        images: [{ id: 'img-5-2', product_id: 'prod-5-2', url_image: 'https://images.unsplash.com/photo-1592432678016-e910b452f9a2?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-5-2', product_id: 'prod-5-2', url_image: 'https://images.unsplash.com/photo-1592432678016-e910b452f9a2?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -559,7 +559,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[4],
         brand: null,
-        images: [{ id: 'img-5-3', product_id: 'prod-5-3', url_image: 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-5-3', product_id: 'prod-5-3', url_image: 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -581,7 +581,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[4],
         brand: null,
-        images: [{ id: 'img-5-4', product_id: 'prod-5-4', url_image: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-5-4', product_id: 'prod-5-4', url_image: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -603,7 +603,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[4],
         brand: null,
-        images: [{ id: 'img-5-5', product_id: 'prod-5-5', url_image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-5-5', product_id: 'prod-5-5', url_image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
 
@@ -627,7 +627,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[5],
         brand: null,
-        images: [{ id: 'img-6-1', product_id: 'prod-6-1', url_image: 'https://images.unsplash.com/photo-1558060370-d644479cb6f7?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-6-1', product_id: 'prod-6-1', url_image: 'https://images.unsplash.com/photo-1558060370-d644479cb6f7?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -649,7 +649,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[5],
         brand: null,
-        images: [{ id: 'img-6-2', product_id: 'prod-6-2', url_image: 'https://images.unsplash.com/photo-1587654780291-39c9404d746b?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-6-2', product_id: 'prod-6-2', url_image: 'https://images.unsplash.com/photo-1587654780291-39c9404d746b?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -671,7 +671,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[5],
         brand: null,
-        images: [{ id: 'img-6-4', product_id: 'prod-6-4', url_image: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-6-4', product_id: 'prod-6-4', url_image: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     },
     {
@@ -693,7 +693,7 @@ export const DUMMY_PRODUCTS: ProductWithRelations[] = [
         updated_at: new Date().toISOString(),
         category: DUMMY_CATEGORIES[5],
         brand: null,
-        images: [{ id: 'img-6-5', product_id: 'prod-6-5', url_image: 'https://images.unsplash.com/photo-1581235720704-06d3acfcb36f?q=80&w=1000&auto=format&fit=crop', is_primary: true, created_at: new Date().toISOString() }],
+        images: [{ id: 'img-6-5', product_id: 'prod-6-5', url_image: 'https://images.unsplash.com/photo-1581235720704-06d3acfcb36f?q=80&w=1000&auto=format&fit=crop', is_primary: true, customised_product_id: null, created_at: new Date().toISOString() }],
         variants: []
     }
 ];
