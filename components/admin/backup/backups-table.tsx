@@ -351,11 +351,11 @@ export function BackupsTable({ backups }: BackupsTableProps) {
   };
 
   const downloadContent = (
-    content: string,
+    parts: string[],
     filename: string,
     mimeType: string,
   ) => {
-    const blob = new Blob([content], { type: mimeType });
+    const blob = new Blob(parts, { type: mimeType });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -396,6 +396,7 @@ export function BackupsTable({ backups }: BackupsTableProps) {
       const decoder = new TextDecoder();
       let buffer = "";
       let completed = false;
+      const parts: string[] = [];
 
       while (true) {
         const { done, value } = await reader.read();
@@ -412,6 +413,11 @@ export function BackupsTable({ backups }: BackupsTableProps) {
           if (!trimmed) continue;
 
           const event = JSON.parse(trimmed) as ExtractStreamEvent;
+
+          if (event.type === "chunk") {
+            parts.push(event.data);
+            continue;
+          }
 
           if (event.type === "progress") {
             setSteps((prev) => ({
@@ -447,7 +453,11 @@ export function BackupsTable({ backups }: BackupsTableProps) {
           }
 
           if (event.type === "complete") {
-            downloadContent(event.content, event.filename, event.mimeType);
+            downloadContent(
+              event.content !== undefined ? [event.content] : parts,
+              event.filename,
+              event.mimeType,
+            );
             setFinished(true);
             completed = true;
             toast.success("Database extracted successfully", {

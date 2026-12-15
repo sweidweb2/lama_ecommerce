@@ -102,11 +102,11 @@ describe("GET /api/admin/backups/extract", () => {
       step: "connect",
       status: "done",
     });
+    expect(events.at(-2)).toEqual({ type: "chunk", data: "SELECT 1;" });
     expect(events.at(-1)).toEqual({
       type: "complete",
       filename: "database-export-test.sql",
       mimeType: "application/sql",
-      content: "SELECT 1;",
     });
     expect(extractDatabaseService).toHaveBeenCalledOnce();
   });
