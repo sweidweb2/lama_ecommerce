@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { POSTGREST_MAX_ROWS } from "@/lib/constants/supabase";
 import type {
   ExtractFormat,
   ExtractProgressEvent,
@@ -119,15 +120,10 @@ export type ExtractDatabaseResult = {
 
 type ProgressReporter = (event: Omit<ExtractProgressEvent, "type">) => void;
 
-const EXTRACT_PAGE_SIZE = 1000;
+const EXTRACT_PAGE_SIZE = POSTGREST_MAX_ROWS;
 
-/** Postgres undefined_column (42703) — the table has no "id" column. */
-function isMissingColumnError(error: { code?: string; message?: string }) {
-  return (
-    error.code === "42703" ||
-    /column .*id.* does not exist/i.test(error.message ?? "")
-  );
-}
+/** Postgres undefined_column — the table has no "id" column to order by. */
+const PG_UNDEFINED_COLUMN = "42703";
 
 const MIME_BY_FORMAT: Record<ExtractFormat, string> = {
   sql: "application/sql",
@@ -755,7 +751,7 @@ async function extractWithSupabaseAdmin(
           : base
         ).range(from, to);
 
-        if (error && orderById && from === 0 && isMissingColumnError(error)) {
+        if (error && orderById && from === 0 && error.code === PG_UNDEFINED_COLUMN) {
           orderById = false;
           ({ data, error } = await supabase
             .from(tableName as never)

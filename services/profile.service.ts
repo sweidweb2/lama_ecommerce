@@ -15,6 +15,7 @@ import {
   type ListProfilesForAdminParams,
   type ListProfilesForAdminResult,
 } from "@/repositories/profile.repository";
+import type { DataResult, Result } from "@/lib/types/result";
 import { getUserIdsWithActiveCarts } from "@/repositories/cart.repository";
 import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -180,8 +181,8 @@ export async function updateProfileAdmin(
 }
 
 export type CreateUserAdminResult =
-  | { ok: true; data: AdminProfileRow; warning?: string }
-  | { ok: false; error: string };
+  | (Extract<DataResult<AdminProfileRow>, { ok: true }> & { warning?: string })
+  | Extract<DataResult<AdminProfileRow>, { ok: false }>;
 
 /**
  * Create a new user (auth + profile) as admin. Fails if caller is not admin.
@@ -237,9 +238,7 @@ export async function createUserAdmin(params: {
   };
 }
 
-export type ResetUserPasswordAdminResult =
-  | { ok: true }
-  | { ok: false; error: string };
+export type ResetUserPasswordAdminResult = Result;
 
 /**
  * Set a user's auth password as admin. Fails if caller is not admin.

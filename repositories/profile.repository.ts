@@ -3,6 +3,7 @@ import {
   createSupabaseServerActionClient,
 } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { Result } from "@/lib/types/result";
 import type { Profile, ProfileRole } from "@/types/user";
 
 /** Profile row with email (from get_admin_profiles() RPC). */
@@ -306,9 +307,7 @@ export async function getProfileByIdAdmin(
   }
 }
 
-export type UpdateAuthUserPasswordResult =
-  | { ok: true }
-  | { ok: false; error: string };
+export type UpdateAuthUserPasswordResult = Result;
 
 /**
  * Set an auth user's password via Auth Admin API (service role).
@@ -320,7 +319,7 @@ export async function updateAuthUserPassword(
 ): Promise<UpdateAuthUserPasswordResult> {
   try {
     const supabase = createSupabaseAdminClient();
-    const { error } = await (supabase as any).auth.admin.updateUserById(userId, {
+    const { error } = await supabase.auth.admin.updateUserById(userId, {
       password,
     });
     if (error) {
@@ -348,7 +347,7 @@ const INACTIVE_BAN_DURATION = "876000h";
 export async function setAuthUserBlocked(
   userId: string,
   blocked: boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<Result> {
   try {
     const supabase = createSupabaseAdminClient();
     const { error } = await supabase.auth.admin.updateUserById(userId, {

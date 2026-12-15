@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import {
   accountChangeEmailSchema,
   type AccountChangeEmailInput,
@@ -13,6 +12,7 @@ import {
 import { changeEmailService } from "@/services/auth.service";
 import { useAuth } from "@/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -24,6 +24,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 
+/** Keep the "check your inbox" message up long enough to read. */
+const CONFIRMATION_TOAST_MS = 10_000;
+
 interface ChangeEmailFormProps {
   onSuccess?: () => void;
 }
@@ -31,7 +34,6 @@ interface ChangeEmailFormProps {
 export function ChangeEmailForm({ onSuccess }: ChangeEmailFormProps) {
   const { user } = useAuth();
   const pathname = usePathname();
-  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<AccountChangeEmailInput>({
     resolver: zodResolver(accountChangeEmailSchema),
@@ -67,7 +69,7 @@ export function ChangeEmailForm({ onSuccess }: ChangeEmailFormProps) {
 
     toast.success("Check your inbox", {
       description: `We sent a confirmation link to ${data.newEmail.trim()}. Your login email changes after you confirm it.`,
-      duration: 10000,
+      duration: CONFIRMATION_TOAST_MS,
     });
     form.reset();
     onSuccess?.();
@@ -113,26 +115,11 @@ export function ChangeEmailForm({ onSuccess }: ChangeEmailFormProps) {
             <FormItem>
               <FormLabel>Current password</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Current password"
-                    className="pl-9 pr-9"
-                    autoComplete="current-password"
-                    {...field}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0 h-full px-3"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <PasswordInput
+                  placeholder="Current password"
+                  autoComplete="current-password"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

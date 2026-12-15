@@ -3,6 +3,7 @@ import {
   createSupabaseServerComponentClient,
 } from "@/lib/supabase/server";
 import { expandColorFilterValues } from "@/lib/constants/color-palette";
+import { POSTGREST_MAX_ROWS } from "@/lib/constants/supabase";
 import {
   LOW_STOCK_MAX,
   LOW_STOCK_MIN,
@@ -158,26 +159,26 @@ export async function getAdminProductOptions(): Promise<AdminProductOption[]> {
   try {
     const supabase = await createSupabaseServerComponentClient();
 
-    // PostgREST caps each response (default max_rows = 1000), so page through
-    // all products instead of silently dropping everything past the cap.
-    const OPTIONS_PAGE_SIZE = 1000;
+    // The API caps each response at POSTGREST_MAX_ROWS, so page through all
+    // products instead of silently dropping everything past the cap.
     const all: AdminProductOption[] = [];
-    for (let from = 0; ; from += OPTIONS_PAGE_SIZE) {
+    for (let from = 0; ; from += POSTGREST_MAX_ROWS) {
       const { data, error } = await supabase
         .from("products")
         .select(PRODUCT_OPTION_SELECT)
         .order("name", { ascending: true })
         .order("id", { ascending: true })
-        .range(from, from + OPTIONS_PAGE_SIZE - 1);
+        .range(from, from + POSTGREST_MAX_ROWS - 1);
 
       if (error) {
+        // Same result whether the first or a later page fails: no partial list.
         console.error("Error fetching admin product options:", error);
-        return all;
+        return [];
       }
 
       const page = (data ?? []) as AdminProductOption[];
       all.push(...page);
-      if (page.length < OPTIONS_PAGE_SIZE) break;
+      if (page.length < POSTGREST_MAX_ROWS) break;
     }
 
     return all;

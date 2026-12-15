@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Eye, EyeOff, Lock } from "lucide-react";
 import {
   accountChangePasswordSchema,
   type AccountChangePasswordInput,
@@ -12,7 +10,7 @@ import {
 import { changePasswordService } from "@/services/auth.service";
 import { useAuth } from "@/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Form,
   FormControl,
@@ -28,9 +26,6 @@ interface ChangePasswordFormProps {
 
 export function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
   const { user } = useAuth();
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
 
   const form = useForm<AccountChangePasswordInput>({
     resolver: zodResolver(accountChangePasswordSchema),
@@ -80,26 +75,11 @@ export function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
             <FormItem>
               <FormLabel>Current password</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type={showCurrent ? "text" : "password"}
-                    placeholder="Current password"
-                    className="pl-9 pr-9"
-                    autoComplete="current-password"
-                    {...field}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0 h-full px-3"
-                    onClick={() => setShowCurrent(!showCurrent)}
-                    aria-label={showCurrent ? "Hide password" : "Show password"}
-                  >
-                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <PasswordInput
+                  placeholder="Current password"
+                  autoComplete="current-password"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -112,26 +92,11 @@ export function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
             <FormItem>
               <FormLabel>New password</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type={showNew ? "text" : "password"}
-                    placeholder="At least 8 characters"
-                    className="pl-9 pr-9"
-                    autoComplete="new-password"
-                    {...field}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0 h-full px-3"
-                    onClick={() => setShowNew(!showNew)}
-                    aria-label={showNew ? "Hide password" : "Show password"}
-                  >
-                    {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <PasswordInput
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -144,26 +109,11 @@ export function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
             <FormItem>
               <FormLabel>Confirm new password</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type={showConfirm ? "text" : "password"}
-                    placeholder="Confirm password"
-                    className="pl-9 pr-9"
-                    autoComplete="new-password"
-                    {...field}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0 h-full px-3"
-                    onClick={() => setShowConfirm(!showConfirm)}
-                    aria-label={showConfirm ? "Hide password" : "Show password"}
-                  >
-                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <PasswordInput
+                  placeholder="Confirm password"
+                  autoComplete="new-password"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
