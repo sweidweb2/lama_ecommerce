@@ -110,7 +110,7 @@ export async function updateProfileAction(
     return { success: false, error: "Forbidden or update failed" };
   }
   revalidatePath("/admin/users");
-  return { success: true, data: updated };
+  return { success: true, data: updated.profile, warning: updated.warning };
 }
 
 /**
@@ -148,7 +148,7 @@ export async function createUserAction(payload: {
   }
 
   revalidatePath("/admin/users");
-  return { success: true, data: result.data };
+  return { success: true, data: result.data, warning: result.warning };
 }
 
 /**

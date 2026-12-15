@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +72,7 @@ export function CreateUserDialog({ onCreated }: CreateUserDialogProps) {
         });
 
         if (result?.success && result.data) {
+          if (result.warning) toast.warning(result.warning);
           onCreated?.({
             name: result.data.full_name ?? values.name,
             email: result.data.email ?? values.email,

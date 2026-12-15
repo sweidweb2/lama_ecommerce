@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -57,11 +58,15 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
         const wantsPasswordChange =
           values.password.length > 0 || values.confirmPassword.length > 0;
 
+        const initialStatus = user.status === "Active" ? "active" : "inactive";
+
         // Profile first so a failed profile update never leaves a changed password.
+        // Send status only when it changed: it also updates the sign-in ban in
+        // Supabase Auth, which is an extra request we can skip otherwise.
         const result = await updateProfileAction(user.id, {
           full_name: values.name || undefined,
           role: values.role === "Admin" ? "admin" : "user",
-          status: values.status,
+          status: values.status !== initialStatus ? values.status : undefined,
         });
 
         if (!result?.success) {
@@ -70,6 +75,7 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
             error: result?.error ?? "Update failed",
           };
         }
+        if (result.warning) toast.warning(result.warning);
 
         if (wantsPasswordChange) {
           const pwResult = await resetUserPasswordAction(user.id, {

@@ -17,7 +17,6 @@ describe("changeEmailService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
-    vi.stubGlobal("window", { location: { origin: "https://shop.test" } });
   });
 
   it("re-auths then requests the email change with a callback redirect", async () => {
@@ -29,6 +28,7 @@ describe("changeEmailService", () => {
       email: "Old@Example.com",
       newEmail: " New@Example.com ",
       currentPassword: "secret123",
+      origin: "https://shop.test",
       nextPath: "/admin/account",
     });
 
@@ -52,6 +52,7 @@ describe("changeEmailService", () => {
       email: "old@example.com",
       newEmail: "new@example.com",
       currentPassword: "secret123",
+      origin: "https://shop.test",
     });
 
     expect(updateEmail).toHaveBeenCalledWith(
@@ -67,6 +68,7 @@ describe("changeEmailService", () => {
       email: "same@example.com",
       newEmail: "SAME@example.com",
       currentPassword: "secret123",
+      origin: "https://shop.test",
     });
 
     expect(result.success).toBe(false);
@@ -85,6 +87,7 @@ describe("changeEmailService", () => {
       email: "old@example.com",
       newEmail: "new@example.com",
       currentPassword: "wrong",
+      origin: "https://shop.test",
     });
 
     expect(result).toEqual({
@@ -109,6 +112,7 @@ describe("changeEmailService", () => {
       email: "old@example.com",
       newEmail: "taken@example.com",
       currentPassword: "secret123",
+      origin: "https://shop.test",
     });
 
     expect(result).toEqual({

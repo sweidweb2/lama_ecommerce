@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/types/supabase";
+import { SESSION_PROFILE_HEADER } from "@/lib/auth/session-profile-header";
 
 /**
  * Create a Supabase client for use in Next.js middleware (edge runtime).
@@ -9,9 +10,14 @@ import type { Database } from "@/types/supabase";
 export function createSupabaseMiddlewareClient(
   request: NextRequest
 ) {
+  // Never forward a client-supplied session-profile header; only middleware
+  // may set it (see lib/auth/session-profile-header.ts).
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(SESSION_PROFILE_HEADER);
+
   const response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 
@@ -33,5 +39,5 @@ export function createSupabaseMiddlewareClient(
     }
   );
 
-  return { supabase, response };
+  return { supabase, response, requestHeaders };
 }

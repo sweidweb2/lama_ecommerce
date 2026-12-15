@@ -1,6 +1,8 @@
 import { extractDatabaseService } from "@/services/backup.service";
 import { getCurrentAuthUserFromAction } from "@/repositories/auth.repository";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { auditLog } from "@/lib/audit/log";
+import { chunkString } from "@/lib/utils/chunk-string";
 import {
   extractFormatSchema,
   type ExtractStreamEvent,
@@ -41,17 +43,13 @@ export async function GET(request: Request) {
       );
     }
 
-    // Audit trail: a full export contains customer data, so record who ran it.
-    console.info(
-      JSON.stringify({
-        audit: "database_export",
-        format: parsedFormat.data,
-        profileId: admin.id,
-        userId: user.id,
-        email: user.email ?? null,
-        at: new Date().toISOString(),
-      }),
-    );
+    // A full export contains customer data, so record who ran it.
+    auditLog("database_export", {
+      format: parsedFormat.data,
+      profileId: admin.id,
+      userId: user.id,
+      email: user.email ?? null,
+    });
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -79,8 +77,8 @@ export async function GET(request: Request) {
 
           // Send the body in slices instead of one giant JSON line, so neither
           // side has to hold a second full JSON-encoded copy of the file.
-          for (let i = 0; i < result.content.length; i += CHUNK_SIZE) {
-            send({ type: "chunk", data: result.content.slice(i, i + CHUNK_SIZE) });
+          for (const data of chunkString(result.content, CHUNK_SIZE)) {
+            send({ type: "chunk", data });
           }
           send({
             type: "complete",

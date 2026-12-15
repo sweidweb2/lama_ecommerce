@@ -57,10 +57,7 @@ export async function loginService(
       let errorMessage = error.message;
       if (error.message.includes("Invalid login credentials")) {
         errorMessage = "Invalid email or password. Please try again.";
-      } else if (
-        (error as { code?: string }).code === "user_banned" ||
-        /banned/i.test(error.message)
-      ) {
+      } else if (error.code === "user_banned") {
         // Inactive accounts are banned in Supabase Auth (see setAuthUserBlocked)
         errorMessage = ACCOUNT_INACTIVE_ERROR;
       } else if (error.message.includes("Email not confirmed")) {
@@ -191,6 +188,23 @@ export async function requestPasswordResetService(
   }
 }
 
+const CURRENT_PASSWORD_INCORRECT = "Current password is incorrect.";
+
+/**
+ * Confirm the signed-in user's current password before a sensitive change
+ * (password or login email). Returns true when the password is correct.
+ */
+async function verifyCurrentPassword(
+  email: string,
+  password: string,
+): Promise<boolean> {
+  const { error } = await repoSignIn({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  return !error;
+}
+
 /**
  * Change password for a signed-in user. Re-auth with current password first.
  * Call from a client component (browser session required).
@@ -201,14 +215,8 @@ export async function changePasswordService(input: {
   newPassword: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
-    const email = input.email.trim().toLowerCase();
-    const { error: signInError } = await repoSignIn({
-      email,
-      password: input.currentPassword,
-    });
-
-    if (signInError) {
-      return { success: false, error: "Current password is incorrect." };
+    if (!(await verifyCurrentPassword(input.email, input.currentPassword))) {
+      return { success: false, error: CURRENT_PASSWORD_INCORRECT };
     }
 
     const { error: updateError } = await repoUpdatePassword(input.newPassword);
@@ -240,6 +248,9 @@ export async function changeEmailService(input: {
   email: string;
   newEmail: string;
   currentPassword: string;
+  /** Site origin for the confirmation link, e.g. window.location.origin */
+  origin: string;
+  /** Page to land on after confirming (defaults to the account page) */
   nextPath?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
@@ -253,23 +264,16 @@ export async function changeEmailService(input: {
       };
     }
 
-    const { error: signInError } = await repoSignIn({
-      email,
-      password: input.currentPassword,
-    });
-
-    if (signInError) {
-      return { success: false, error: "Current password is incorrect." };
+    if (!(await verifyCurrentPassword(email, input.currentPassword))) {
+      return { success: false, error: CURRENT_PASSWORD_INCORRECT };
     }
 
     const next = input.nextPath ?? ROUTES.ACCOUNT;
-    const redirectTo = `${window.location.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
+    const redirectTo = `${input.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
     const { error: updateError } = await repoUpdateEmail(newEmail, redirectTo);
 
     if (updateError) {
-      const msg = updateError.message ?? "";
-      const code = (updateError as { code?: string }).code;
-      if (code === "email_exists" || /already (been )?registered/i.test(msg)) {
+      if (updateError.code === "email_exists") {
         return {
           success: false,
           error: "This email is already used by another account.",
@@ -277,7 +281,7 @@ export async function changeEmailService(input: {
       }
       return {
         success: false,
-        error: msg || "Email update failed. Please try again.",
+        error: updateError.message || "Email update failed. Please try again.",
       };
     }
 
