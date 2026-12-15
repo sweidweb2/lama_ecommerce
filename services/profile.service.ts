@@ -10,6 +10,7 @@ import {
   updateProfileById,
   createUserAndProfile,
   updateAuthUserPassword,
+  setAuthUserBlocked,
   type AdminProfileRow,
   type ListProfilesForAdminParams,
   type ListProfilesForAdminResult,
@@ -147,7 +148,20 @@ export async function updateProfileAdmin(
   } catch {
     return null;
   }
-  return updateProfileById(profileId, updates);
+  const updated = await updateProfileById(profileId, updates);
+
+  // Keep Supabase Auth in sync with is_active: block sign-in and token
+  // refresh for inactive accounts, unblock on reactivation.
+  if (updated && updates.is_active !== undefined && updated.user_id) {
+    const sync = await setAuthUserBlocked(updated.user_id, !updates.is_active);
+    if (!sync.ok) {
+      console.error(
+        `Profile ${profileId} is_active=${updates.is_active} saved, but auth ban sync failed: ${sync.error}`,
+      );
+    }
+  }
+
+  return updated;
 }
 
 export type CreateUserAdminResult =
@@ -181,6 +195,16 @@ export async function createUserAdmin(params: {
   });
 
   if (!result.ok) return { ok: false, error: result.error };
+
+  if (!is_active) {
+    const sync = await setAuthUserBlocked(result.user_id, true);
+    if (!sync.ok) {
+      console.error(
+        `User ${result.user_id} created inactive, but auth ban failed: ${sync.error}`,
+      );
+    }
+  }
+
   return {
     ok: true,
     data: {

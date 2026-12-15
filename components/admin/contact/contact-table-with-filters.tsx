@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { csvRow } from "@/lib/utils/csv"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AdminPagination } from "@/components/admin/shared/AdminPagination"
 import { ContactFilters } from "./contact-filters"
@@ -131,19 +132,18 @@ export function ContactTableWithFilters({
       const csvRows = [headers.join(",")]
 
       rows.forEach((contact) => {
-        const name = `"${(contact.full_name || "").replace(/"/g, '""')}"`
-        const email = `"${(contact.email || "").replace(/"/g, '""')}"`
-        const phone = `"${(contact.phone || "").replace(/"/g, '""')}"`
-        const subject = `"${(contact.subject || "").replace(/"/g, '""')}"`
-        const message = `"${(contact.message || "")
-          .replace(/"/g, '""')
-          .replace(/\n/g, " ")}"`
-        const status = `"${contact.status}"`
-        const date = contact.created_at
-          ? `"${format(new Date(contact.created_at), "PPp")}"`
-          : '""'
         csvRows.push(
-          [name, email, phone, subject, message, status, date].join(","),
+          csvRow([
+            contact.full_name || "",
+            contact.email || "",
+            contact.phone || "",
+            contact.subject || "",
+            contact.message || "",
+            contact.status,
+            contact.created_at
+              ? format(new Date(contact.created_at), "PPp")
+              : "",
+          ]),
         )
       })
 

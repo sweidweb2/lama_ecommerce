@@ -117,3 +117,28 @@ describe("changeEmailService", () => {
     });
   });
 });
+
+describe("loginService banned accounts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("shows the inactive-account message when Supabase reports a ban", async () => {
+    signInWithPassword.mockResolvedValue({
+      data: {},
+      error: { code: "user_banned", message: "User is banned" },
+    });
+    const { loginService } = await import("@/services/auth.service");
+
+    const result = await loginService({
+      email: "x@example.com",
+      password: "password123",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe(
+      "Your account has been deactivated. Please contact support.",
+    );
+  });
+});

@@ -23,8 +23,9 @@ export async function GET(request: Request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
-      await requireAdmin();
+      admin = await requireAdmin();
     } catch {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -39,6 +40,18 @@ export async function GET(request: Request) {
         { status: 400 },
       );
     }
+
+    // Audit trail: a full export contains customer data, so record who ran it.
+    console.info(
+      JSON.stringify({
+        audit: "database_export",
+        format: parsedFormat.data,
+        profileId: admin.id,
+        userId: user.id,
+        email: user.email ?? null,
+        at: new Date().toISOString(),
+      }),
+    );
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
