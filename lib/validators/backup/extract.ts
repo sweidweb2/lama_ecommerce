@@ -24,11 +24,18 @@ export type ExtractProgressEvent = {
   table?: string;
 };
 
+/** One slice of the file body. Large exports are sent as many chunks. */
+export type ExtractChunkEvent = {
+  type: "chunk";
+  data: string;
+};
+
 export type ExtractCompleteEvent = {
   type: "complete";
   filename: string;
   mimeType: string;
-  content: string;
+  /** Present only for older servers; new servers send the body as chunks. */
+  content?: string;
 };
 
 export type ExtractErrorEvent = {
@@ -38,5 +45,6 @@ export type ExtractErrorEvent = {
 
 export type ExtractStreamEvent =
   | ExtractProgressEvent
+  | ExtractChunkEvent
   | ExtractCompleteEvent
   | ExtractErrorEvent;

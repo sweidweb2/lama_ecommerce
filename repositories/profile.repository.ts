@@ -337,6 +337,37 @@ export async function updateAuthUserPassword(
   }
 }
 
+/** Effectively permanent ban (~100 years) used while an account is inactive. */
+const INACTIVE_BAN_DURATION = "876000h";
+
+/**
+ * Block or unblock an auth user's sessions via the Auth Admin API (service role).
+ * A ban stops sign-in and token refresh, so a deactivated account loses access
+ * once its current access token expires. Caller must have verified admin role.
+ */
+export async function setAuthUserBlocked(
+  userId: string,
+  blocked: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const supabase = createSupabaseAdminClient();
+    const { error } = await supabase.auth.admin.updateUserById(userId, {
+      ban_duration: blocked ? INACTIVE_BAN_DURATION : "none",
+    });
+    if (error) {
+      console.error("Admin updateUserById ban_duration failed:", error);
+      return { ok: false, error: error.message ?? "Failed to update sign-in access" };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error("Unexpected error in setAuthUserBlocked:", error);
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Failed to update sign-in access",
+    };
+  }
+}
+
 /**
  * Update a profile by id (admin use). Updates full_name, role, and/or is_active (status).
  * Caller must be admin (enforced by RLS).

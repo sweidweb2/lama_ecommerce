@@ -121,6 +121,14 @@ type ProgressReporter = (event: Omit<ExtractProgressEvent, "type">) => void;
 
 const EXTRACT_PAGE_SIZE = 1000;
 
+/** Postgres undefined_column (42703) — the table has no "id" column. */
+function isMissingColumnError(error: { code?: string; message?: string }) {
+  return (
+    error.code === "42703" ||
+    /column .*id.* does not exist/i.test(error.message ?? "")
+  );
+}
+
 const MIME_BY_FORMAT: Record<ExtractFormat, string> = {
   sql: "application/sql",
   json: "application/json",
@@ -735,13 +743,25 @@ async function extractWithSupabaseAdmin(
 
       const rows: Record<string, unknown>[] = [];
       let from = 0;
+      // Paging needs a stable order or rows can be skipped/duplicated between
+      // pages. Order by "id" when the table has one; otherwise fall back.
+      let orderById = true;
 
       while (true) {
         const to = from + EXTRACT_PAGE_SIZE - 1;
-        const { data, error } = await supabase
-          .from(tableName as never)
-          .select("*")
-          .range(from, to);
+        const base = supabase.from(tableName as never).select("*");
+        let { data, error } = await (orderById
+          ? base.order("id" as never, { ascending: true })
+          : base
+        ).range(from, to);
+
+        if (error && orderById && from === 0 && isMissingColumnError(error)) {
+          orderById = false;
+          ({ data, error } = await supabase
+            .from(tableName as never)
+            .select("*")
+            .range(from, to));
+        }
 
         if (error) {
           return {

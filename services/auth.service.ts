@@ -57,6 +57,12 @@ export async function loginService(
       let errorMessage = error.message;
       if (error.message.includes("Invalid login credentials")) {
         errorMessage = "Invalid email or password. Please try again.";
+      } else if (
+        (error as { code?: string }).code === "user_banned" ||
+        /banned/i.test(error.message)
+      ) {
+        // Inactive accounts are banned in Supabase Auth (see setAuthUserBlocked)
+        errorMessage = ACCOUNT_INACTIVE_ERROR;
       } else if (error.message.includes("Email not confirmed")) {
         errorMessage = "Please verify your email address before signing in.";
       }

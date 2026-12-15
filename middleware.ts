@@ -69,7 +69,12 @@ async function rejectInactiveApi(
  * Clears local session cookies when the refresh token is missing/invalid so
  * Server Components and the browser client do not keep retrying a dead token.
  */
-async function refreshSession(request: NextRequest) {
+type SessionProfile = Pick<Profile, "role" | "is_active">;
+
+async function refreshSession(
+  request: NextRequest,
+  { withProfile = true }: { withProfile?: boolean } = {},
+) {
   const { supabase, response } = createSupabaseMiddlewareClient(request);
 
   try {
@@ -87,9 +92,15 @@ async function refreshSession(request: NextRequest) {
       return { profile: null, user: null, response, supabase };
     }
 
+    // Routes that only need the session refreshed skip the profile query.
+    if (!withProfile) {
+      return { profile: null, user, response, supabase };
+    }
+
+    // Only role + is_active are used for routing decisions.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("*")
+      .select("role, is_active")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -98,7 +109,7 @@ async function refreshSession(request: NextRequest) {
     }
 
     return {
-      profile: profile as Profile,
+      profile: profile as SessionProfile,
       user,
       response,
       supabase,
@@ -126,7 +137,7 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api")) {
     if (pathname.startsWith("/api/auth")) {
       // Refresh/clear auth cookies so profile endpoints see a consistent session
-      const { response } = await refreshSession(request);
+      const { response } = await refreshSession(request, { withProfile: false });
       return response;
     }
 
@@ -150,7 +161,7 @@ export async function middleware(request: NextRequest) {
     }
 
     // Other /api/* — still refresh so stale tokens are cleared
-    const { response } = await refreshSession(request);
+    const { response } = await refreshSession(request, { withProfile: false });
     return response;
   }
 
@@ -184,7 +195,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/search");
 
   if (isPublicRoute) {
-    const { response } = await refreshSession(request);
+    const { response } = await refreshSession(request, { withProfile: false });
     return ensureGuestSessionCookie(request, response);
   }
 
@@ -219,7 +230,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/orders") ||
     pathname.startsWith("/order_details")
   ) {
-    const { response } = await refreshSession(request);
+    const { response } = await refreshSession(request, { withProfile: false });
     return ensureGuestSessionCookie(request, response);
   }
 
@@ -291,7 +302,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Default: allow access (for any other routes)
-  const { response } = await refreshSession(request);
+  const { response } = await refreshSession(request, { withProfile: false });
   return response;
 }
 

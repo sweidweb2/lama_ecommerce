@@ -158,50 +158,33 @@ export async function getAdminProductOptions(): Promise<AdminProductOption[]> {
   try {
     const supabase = await createSupabaseServerComponentClient();
 
-    const { data, error } = await supabase
-      .from("products")
-      .select(PRODUCT_OPTION_SELECT)
-      .order("name", { ascending: true });
+    // PostgREST caps each response (default max_rows = 1000), so page through
+    // all products instead of silently dropping everything past the cap.
+    const OPTIONS_PAGE_SIZE = 1000;
+    const all: AdminProductOption[] = [];
+    for (let from = 0; ; from += OPTIONS_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("products")
+        .select(PRODUCT_OPTION_SELECT)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + OPTIONS_PAGE_SIZE - 1);
 
-    if (error) {
-      console.error("Error fetching admin product options:", error);
-      return [];
+      if (error) {
+        console.error("Error fetching admin product options:", error);
+        return all;
+      }
+
+      const page = (data ?? []) as AdminProductOption[];
+      all.push(...page);
+      if (page.length < OPTIONS_PAGE_SIZE) break;
     }
 
-    return (data ?? []) as AdminProductOption[];
+    return all;
   } catch (error) {
     console.error("Unexpected error in getAdminProductOptions:", error);
     return [];
   }
-}
-
-async function getProductIdsMatchingStock(
-  stock: "low" | "out",
-): Promise<string[]> {
-  const supabase = await createSupabaseServerComponentClient();
-  let query = supabase.from("customised_products").select("product_id");
-
-  if (stock === "out") {
-    query = query.eq("quantity_stock", 0);
-  } else {
-    query = query
-      .gte("quantity_stock", LOW_STOCK_MIN)
-      .lte("quantity_stock", LOW_STOCK_MAX);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("Error fetching product IDs for stock filter:", error);
-    return [];
-  }
-
-  return [
-    ...new Set(
-      (data ?? [])
-        .map((row) => (row as { product_id: string | null }).product_id)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
 }
 
 /**
@@ -224,18 +207,17 @@ export async function getAdminProductsPage(
   try {
     const supabase = await createSupabaseServerComponentClient();
 
-    let stockProductIds: string[] | null = null;
-    if (stock === "low" || stock === "out") {
-      stockProductIds = await getProductIdsMatchingStock(stock);
-      if (stockProductIds.length === 0) {
-        return empty;
-      }
-    }
+    // Stock filter: inner-join variants in the same query instead of loading
+    // every matching product id and sending them back as a huge `id=in.(...)`.
+    const stockFilter = stock === "low" || stock === "out" ? stock : null;
+    const listSelect = stockFilter
+      ? `${PRODUCT_LIST_SELECT}, stock_match:customised_products!inner(id, quantity_stock)`
+      : PRODUCT_LIST_SELECT;
 
     const buildQuery = () => {
       let query = supabase
         .from("products")
-        .select(PRODUCT_LIST_SELECT, { count: "exact" })
+        .select(listSelect, { count: "exact" })
         .order("created_at", { ascending: false });
 
       if (params.categoryId) {
@@ -253,8 +235,12 @@ export async function getAdminProductsPage(
       if (params.isActive !== null && params.isActive !== undefined) {
         query = query.eq("is_active", params.isActive);
       }
-      if (stockProductIds) {
-        query = query.in("id", stockProductIds);
+      if (stockFilter === "out") {
+        query = query.eq("stock_match.quantity_stock", 0);
+      } else if (stockFilter === "low") {
+        query = query
+          .gte("stock_match.quantity_stock", LOW_STOCK_MIN)
+          .lte("stock_match.quantity_stock", LOW_STOCK_MAX);
       }
       return query;
     };
@@ -285,7 +271,14 @@ export async function getAdminProductsPage(
     }
 
     return {
-      products: (data ?? []) as ProductWithRelations[],
+      products: ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
+        (row) => {
+          // Drop the join-only stock_match field before returning.
+          const product = { ...row };
+          delete product.stock_match;
+          return product as unknown as ProductWithRelations;
+        },
+      ),
       totalCount,
       page,
       pageSize,

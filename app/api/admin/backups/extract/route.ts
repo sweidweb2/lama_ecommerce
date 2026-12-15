@@ -6,6 +6,12 @@ import {
   type ExtractStreamEvent,
 } from "@/lib/validators/backup/extract";
 
+// Large exports can take a while; allow up to 5 minutes on Vercel.
+export const maxDuration = 300;
+
+/** Size of each NDJSON chunk event (characters). */
+const CHUNK_SIZE = 256 * 1024;
+
 /**
  * GET /api/admin/backups/extract?format=sql|json|csv
  * Streams NDJSON progress events, then a complete event with file content.
@@ -17,8 +23,9 @@ export async function GET(request: Request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
-      await requireAdmin();
+      admin = await requireAdmin();
     } catch {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -33,6 +40,18 @@ export async function GET(request: Request) {
         { status: 400 },
       );
     }
+
+    // Audit trail: a full export contains customer data, so record who ran it.
+    console.info(
+      JSON.stringify({
+        audit: "database_export",
+        format: parsedFormat.data,
+        profileId: admin.id,
+        userId: user.id,
+        email: user.email ?? null,
+        at: new Date().toISOString(),
+      }),
+    );
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -58,11 +77,15 @@ export async function GET(request: Request) {
             return;
           }
 
+          // Send the body in slices instead of one giant JSON line, so neither
+          // side has to hold a second full JSON-encoded copy of the file.
+          for (let i = 0; i < result.content.length; i += CHUNK_SIZE) {
+            send({ type: "chunk", data: result.content.slice(i, i + CHUNK_SIZE) });
+          }
           send({
             type: "complete",
             filename: result.filename,
             mimeType: result.mimeType || "application/octet-stream",
-            content: result.content,
           });
           controller.close();
         } catch (error) {

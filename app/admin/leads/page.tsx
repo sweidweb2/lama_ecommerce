@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { csvRow } from "@/lib/utils/csv"
 import {
   Table,
   TableBody,
@@ -120,17 +121,18 @@ export default function LeadsPage() {
       const csvRows = [headers.join(",")]
 
       rows.forEach((lead) => {
-        const email = `"${lead.email.replace(/"/g, '""')}"`
-        const status = `"${(lead.status ?? "").replace(/"/g, '""')}"`
-        const source = `"${(lead.source ?? "").replace(/"/g, '""')}"`
-        const linked = lead.user_id ? "Yes" : "No"
-        const signedUp = lead.created_at
-          ? `"${format(new Date(lead.created_at), "PPp")}"`
-          : '""'
-        const unsubscribedAt = lead.unsubscribed_at
-          ? `"${format(new Date(lead.unsubscribed_at), "PPp")}"`
-          : '""'
-        csvRows.push([email, status, source, linked, signedUp, unsubscribedAt].join(","))
+        csvRows.push(
+          csvRow([
+            lead.email,
+            lead.status ?? "",
+            lead.source ?? "",
+            lead.user_id ? "Yes" : "No",
+            lead.created_at ? format(new Date(lead.created_at), "PPp") : "",
+            lead.unsubscribed_at
+              ? format(new Date(lead.unsubscribed_at), "PPp")
+              : "",
+          ]),
+        )
       })
 
       const csvContent = csvRows.join("\n")
