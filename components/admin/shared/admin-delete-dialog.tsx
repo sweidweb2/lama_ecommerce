@@ -33,6 +33,8 @@ type AdminDeleteDialogProps = {
   triggerClassName?: string;
   confirmClassName?: string;
   onConfirm: () => Promise<AdminActionResult>;
+  /** Optional extra action on the left of the footer (receives a close callback). */
+  footerStart?: (close: () => void) => ReactNode;
 };
 
 /**
@@ -52,6 +54,7 @@ export function AdminDeleteDialog({
   triggerClassName,
   confirmClassName,
   onConfirm,
+  footerStart,
 }: AdminDeleteDialogProps) {
   const [open, setOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -108,6 +111,9 @@ export function AdminDeleteDialog({
             {description}
           </div>
           <DialogFooter className="mt-4 flex justify-end gap-2">
+            {footerStart && (
+              <div className="mr-auto">{footerStart(() => setOpen(false))}</div>
+            )}
             <Button
               type="button"
               variant="outline"
