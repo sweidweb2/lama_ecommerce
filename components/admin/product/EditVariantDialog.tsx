@@ -22,12 +22,15 @@ import {
 } from "@/lib/constants/uploads"
 import { cn } from "@/lib/utils"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
+import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
 import type { ProductEdition } from "@/types/product"
 
 interface EditVariantDialogProps {
   variant: ProductVariant
   productPrice: number
-  /** Product editions; when present the variant must belong to one. */
+  /** Name of the main product choice (shown when the product has editions). */
+  mainLabel?: string
+  /** Product editions; the variant belongs to one of them or to the main product. */
   editions?: ProductEdition[]
 }
 
@@ -39,11 +42,22 @@ const ALPHABETIC_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
 export function EditVariantDialog({
   variant,
   productPrice,
+  mainLabel,
   editions = [],
 }: EditVariantDialogProps) {
   const router = useRouter()
   const hasEditions = editions.length > 0
-  const [editionId, setEditionId] = useState<string>("")
+  // Choices: the main product (no edition, product price) then each edition.
+  const choices = [
+    { id: MAIN_EDITION_KEY, name: mainEditionLabel(mainLabel), price: productPrice },
+    ...editions.map((edition) => ({
+      id: edition.id,
+      name: edition.name,
+      price: resolveEditionPrice(edition.price, productPrice),
+    })),
+  ]
+  // MAIN_EDITION_KEY or an edition id.
+  const [editionId, setEditionId] = useState<string>(MAIN_EDITION_KEY)
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
@@ -105,7 +119,7 @@ export function EditVariantDialog({
       setQuantityStock(variant.quantity_stock.toString())
       setSkuVariant(variant.sku_variant || "")
       setPriceOverride(variant.price_override?.toString() || "")
-      setEditionId(variant.edition_id ?? (editions.length === 1 ? editions[0].id : ""))
+      setEditionId(variant.edition_id ?? MAIN_EDITION_KEY)
       setErrors({})
       setFormError(null)
     }
@@ -121,14 +135,16 @@ export function EditVariantDialog({
     const trimmedSkuVariant = skuVariant.trim() || null
     const finalColor = customColorHex || colorHex || null
 
-    if (hasEditions && !editionId) {
-      setErrors({ edition_id: "Choose an edition" })
+    if (hasEditions && !choices.some((choice) => choice.id === editionId)) {
+      setErrors({ edition_id: "Choose an option" })
       return
     }
 
     const candidate: z.input<typeof updateProductVariantSchema> = {
       product_id: variant.product_id,
-      ...(hasEditions ? { edition_id: editionId } : {}),
+      ...(hasEditions
+        ? { edition_id: editionId === MAIN_EDITION_KEY ? null : editionId }
+        : {}),
       color: finalColor,
       size: finalSize,
       material: trimmedMaterial,
@@ -215,8 +231,8 @@ export function EditVariantDialog({
     setOpen(false)
   }
 
-  const selectedEdition = editions.find((edition) => edition.id === editionId)
-  const fallbackPrice = resolveEditionPrice(selectedEdition?.price, productPrice)
+  const fallbackPrice =
+    choices.find((choice) => choice.id === editionId)?.price ?? productPrice
 
   const handleSizeSelect = (selectedSize: string) => {
     setSize(selectedSize === size ? "" : selectedSize)
@@ -257,10 +273,10 @@ export function EditVariantDialog({
             {hasEditions && (
               <div className="space-y-2">
                 <Label>
-                  Edition <span className="text-destructive">*</span>
+                  Sold as <span className="text-destructive">*</span>
                 </Label>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Edition">
-                  {editions.map((edition) => {
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sold as">
+                  {choices.map((edition) => {
                     const isSelected = editionId === edition.id
                     return (
                       <button
@@ -279,9 +295,16 @@ export function EditVariantDialog({
                             : "border-border hover:border-primary/50",
                         )}
                       >
-                        <span className="block font-medium">{edition.name}</span>
+                        <span className="block font-medium">
+                          {edition.name}
+                          {edition.id === MAIN_EDITION_KEY && (
+                            <span className="ml-1 text-xs font-normal text-muted-foreground">
+                              (main)
+                            </span>
+                          )}
+                        </span>
                         <span className="block text-xs text-muted-foreground">
-                          {formatPrice(resolveEditionPrice(edition.price, productPrice))}
+                          {formatPrice(edition.price)}
                         </span>
                       </button>
                     )
@@ -552,7 +575,7 @@ export function EditVariantDialog({
               />
               <p className="text-xs text-muted-foreground">
                 {hasEditions
-                  ? `Leave empty to use the edition price (${formatPrice(fallbackPrice)})`
+                  ? `Leave empty to use the price of the choice (${formatPrice(fallbackPrice)})`
                   : `Leave empty to use base product price (${formatPrice(productPrice)})`}
               </p>
               {errors.price_override && (

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { isMainEditionKey } from "@/lib/products/main-edition";
 import {
   firstZodMessage,
   formBool,
@@ -419,12 +420,15 @@ export async function createProductVariantAction(
       return { success: false, error: first };
     }
 
-    // One variant row per selected edition (none for products without editions).
+    // One variant row per selected choice: an edition id, or "main" for the
+    // main product. Nothing selected means the main product.
     const editionIds = formData
       .getAll("edition_ids")
       .map((value) => value.toString().trim())
       .filter(Boolean);
-    const invalidEditionId = editionIds.find((id) => !idSchema.safeParse(id).success);
+    const invalidEditionId = editionIds.find(
+      (id) => !isMainEditionKey(id) && !idSchema.safeParse(id).success,
+    );
     if (invalidEditionId) {
       return { success: false, error: "Invalid edition" };
     }
@@ -530,7 +534,8 @@ export async function updateProductVariantAction(
     }
 
     if (hasEditionId) {
-      updateData.edition_id = formString(formData, "edition_id");
+      const editionValue = formString(formData, "edition_id");
+      updateData.edition_id = isMainEditionKey(editionValue) ? null : editionValue;
     }
 
     const parsed = updateProductVariantSchema.safeParse(updateData);

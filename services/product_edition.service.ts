@@ -5,15 +5,32 @@ import {
   getProductEditionById,
   getProductEditionsByProductId,
   getProductEditionsByProductIds,
+  getMainEditionLabelsByProductIds,
+  updateMainEditionLabel,
   updateProductEdition,
 } from "@/repositories/product_edition.repository";
 import { getProductById } from "@/repositories/product.repository";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { mainEditionLabel } from "@/lib/products/main-edition";
 import type {
   CreateProductEditionInput,
+  MainEditionLabelInput,
   UpdateProductEditionInput,
 } from "@/lib/validators/product_edition/base";
 import type { ProductEdition } from "@/types/product";
+
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** An edition cannot share its name with the main product choice. */
+function assertNotMainName(name: string, mainLabel: string | null | undefined) {
+  if (sameName(name, mainEditionLabel(mainLabel))) {
+    throw new Error(
+      `"${name.trim()}" is already the name of the main product choice. Use another name.`,
+    );
+  }
+}
 
 /** Editions of a product in display order (storefront + admin). */
 export async function getProductEditionsService(
@@ -29,9 +46,16 @@ export async function getProductEditionsByProductIdsService(
   return getProductEditionsByProductIds(productIds);
 }
 
+/** Main product choice names for many products (admin lists). */
+export async function getMainEditionLabelsByProductIdsService(
+  productIds: string[],
+): Promise<Map<string, string | null>> {
+  return getMainEditionLabelsByProductIds(productIds);
+}
+
 /**
- * Create an edition (admin). If the product already has variants and this is
- * its first edition, those variants are moved under it by the database.
+ * Create an edition (admin). Existing variants are not touched: they stay with
+ * the main product, which remains a choice of its own beside the editions.
  */
 export async function createProductEditionService(
   input: CreateProductEditionInput,
@@ -42,6 +66,7 @@ export async function createProductEditionService(
   if (!product) {
     throw new Error("Product not found.");
   }
+  assertNotMainName(input.name, product.main_edition_label);
 
   return createProductEdition({
     product_id: input.product_id,
@@ -62,6 +87,10 @@ export async function updateProductEditionService(
   const existing = await getProductEditionById(id);
   if (!existing) {
     throw new Error("Edition not found.");
+  }
+  if (input.name !== undefined) {
+    const product = await getProductById(existing.product_id);
+    assertNotMainName(input.name, product?.main_edition_label);
   }
 
   return updateProductEdition(id, {
@@ -95,4 +124,27 @@ export async function deleteProductEditionService(
 
   await deleteProductEdition(id);
   return { productId: existing.product_id };
+}
+
+/**
+ * Rename the main product choice (admin), e.g. "Original". Empty resets it to
+ * "Standard". It cannot match the name of one of the product's editions.
+ */
+export async function updateMainEditionLabelService(
+  input: MainEditionLabelInput,
+): Promise<void> {
+  await requireAdmin();
+
+  const product = await getProductById(input.product_id);
+  if (!product) {
+    throw new Error("Product not found.");
+  }
+
+  const label = mainEditionLabel(input.label);
+  const editions = await getProductEditionsByProductId(input.product_id);
+  if (editions.some((edition) => sameName(edition.name, label))) {
+    throw new Error(`An edition of this product is already named "${label}".`);
+  }
+
+  await updateMainEditionLabel(input.product_id, input.label ?? null);
 }

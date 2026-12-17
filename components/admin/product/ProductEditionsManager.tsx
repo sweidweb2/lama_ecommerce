@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   createProductEditionAction,
   deleteProductEditionAction,
+  updateMainEditionLabelAction,
   updateProductEditionAction,
 } from "@/actions/product_edition"
 import {
@@ -27,16 +28,22 @@ import {
   EDITION_NAME_MAX,
 } from "@/lib/validators/product_edition/base"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
+import {
+  DEFAULT_MAIN_EDITION_LABEL,
+  mainEditionLabel,
+} from "@/lib/products/main-edition"
 import { formatPrice } from "@/lib/utils"
 import type { ProductEdition } from "@/types/product"
 
 interface ProductEditionsManagerProps {
   productId: string
   productPrice: number
+  /** Name of the main product choice (null = "Standard"). */
+  mainLabel: string | null
   editions: ProductEdition[]
   /** Number of variants per edition id (blocks delete, shown as a badge). */
   variantCountByEdition: Record<string, number>
-  /** Variants of the product with no edition (only before the first edition). */
+  /** Variants of the main product (no edition). */
   variantsWithoutEdition: number
 }
 
@@ -65,11 +72,14 @@ function toFormState(edition: ProductEdition): EditionFormState {
 
 /**
  * Admin card to manage a product's editions (e.g. "Original" / "Copy A").
- * Each edition has its own name, description and optional price.
+ * The main product is the first choice, at the product price, with the
+ * variants that have no edition. Each edition is an extra choice with its own
+ * name, description and optional price.
  */
 export function ProductEditionsManager({
   productId,
   productPrice,
+  mainLabel,
   editions,
   variantCountByEdition,
   variantsWithoutEdition,
@@ -83,7 +93,47 @@ export function ProductEditionsManager({
   const [deleting, setDeleting] = useState<ProductEdition | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const isFirstEdition = editions.length === 0
+  const [mainDialogOpen, setMainDialogOpen] = useState(false)
+  const [mainForm, setMainForm] = useState("")
+  const [mainError, setMainError] = useState<string | null>(null)
+  const [isSavingMain, setIsSavingMain] = useState(false)
+
+  const mainName = mainEditionLabel(mainLabel)
+
+  const openMainEdit = () => {
+    setMainForm(mainLabel ?? "")
+    setMainError(null)
+    setMainDialogOpen(true)
+  }
+
+  const handleSaveMain = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setMainError(null)
+
+    const formData = new FormData()
+    formData.set("product_id", productId)
+    formData.set("label", mainForm.trim())
+
+    setIsSavingMain(true)
+    try {
+      const result = await updateMainEditionLabelAction(formData)
+      if (!result.success) {
+        setMainError(result.error)
+        toast.error(result.error)
+        return
+      }
+      toast.success("Name saved")
+      setMainDialogOpen(false)
+      router.refresh()
+    } catch (error) {
+      console.error("Error saving main product name:", error)
+      const message = "Failed to save the name. Please try again."
+      setMainError(message)
+      toast.error(message)
+    } finally {
+      setIsSavingMain(false)
+    }
+  }
 
   const openCreate = () => {
     setEditing(null)
@@ -174,15 +224,42 @@ export function ProductEditionsManager({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Sell this product in several editions (for example Original and Copy A), each
-        with its own description and price. Customers pick the edition first, then the
-        color and size available for it.
+        The main product is always the first choice, at the product price, with the
+        variants that have no edition. Add editions (for example Copy A) to sell extra
+        versions beside it, each with its own description and price. Customers pick a
+        choice first, then the color and size available for it.
       </p>
 
-      {editions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No editions. This product has a single price.</p>
-      ) : (
-        <ul className="divide-y rounded-md border">
+      <ul className="divide-y rounded-md border">
+        <li className="flex items-start justify-between gap-3 bg-muted/30 p-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium truncate">{mainName}</span>
+              <span className="text-sm font-semibold text-primary">
+                {formatPrice(productPrice)}
+              </span>
+              <Badge variant="outline" className="text-[10px]">Main product</Badge>
+              <Badge variant="secondary" className="text-[10px]">
+                {variantsWithoutEdition} variant{variantsWithoutEdition === 1 ? "" : "s"}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {editions.length === 0
+                ? "Customers see this name only once the product has editions."
+                : "Its price is the product price (Basic information)."}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={openMainEdit}
+              aria-label="Rename the main product choice"
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          </div>
+        </li>
           {editions.map((edition) => {
             const count = variantCountByEdition[edition.id] ?? 0
             return (
@@ -194,7 +271,7 @@ export function ProductEditionsManager({
                       {formatPrice(resolveEditionPrice(edition.price, productPrice))}
                     </span>
                     {edition.price === null && (
-                      <Badge variant="outline" className="text-[10px]">Base price</Badge>
+                      <Badge variant="outline" className="text-[10px]">Product price</Badge>
                     )}
                     <Badge variant="secondary" className="text-[10px]">
                       {count} variant{count === 1 ? "" : "s"}
@@ -227,8 +304,7 @@ export function ProductEditionsManager({
               </li>
             )
           })}
-        </ul>
-      )}
+      </ul>
 
       <Button onClick={openCreate} variant="outline" className="w-full sm:w-auto">
         <Plus className="mr-2 h-4 w-4" />
@@ -239,11 +315,10 @@ export function ProductEditionsManager({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit edition" : "Add edition"}</DialogTitle>
-            {!editing && isFirstEdition && variantsWithoutEdition > 0 && (
+            {!editing && (
               <DialogDescription>
-                This is the first edition: the {variantsWithoutEdition} existing variant
-                {variantsWithoutEdition === 1 ? "" : "s"} of this product will be placed
-                under it. You can move them to another edition later.
+                The edition is added beside {mainName}. Existing variants stay with{" "}
+                {mainName}; add variants to the new edition from the Variants section.
               </DialogDescription>
             )}
           </DialogHeader>
@@ -290,7 +365,7 @@ export function ProductEditionsManager({
                   placeholder={formatPrice(productPrice)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Empty = base price ({formatPrice(productPrice)}). A variant price
+                  Empty = product price ({formatPrice(productPrice)}). A variant price
                   override still wins.
                 </p>
               </div>
@@ -326,13 +401,51 @@ export function ProductEditionsManager({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={mainDialogOpen} onOpenChange={setMainDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rename main product choice</DialogTitle>
+            <DialogDescription>
+              The name customers see for the main product next to the editions, for
+              example Original. Leave empty to use {DEFAULT_MAIN_EDITION_LABEL}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveMain} className="space-y-4">
+            {mainError && <p className="text-sm text-destructive">{mainError}</p>}
+            <div className="space-y-2">
+              <Label htmlFor="main-edition-label">Name</Label>
+              <Input
+                id="main-edition-label"
+                value={mainForm}
+                onChange={(e) => setMainForm(e.target.value)}
+                placeholder={DEFAULT_MAIN_EDITION_LABEL}
+                maxLength={EDITION_NAME_MAX}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMainDialogOpen(false)}
+                disabled={isSavingMain}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={isSavingMain}>
+                Save name
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Delete edition</DialogTitle>
             <DialogDescription>
               {deletingVariantCount > 0
-                ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s). Move them to another edition or delete them first.`
+                ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s). Move them to ${mainName} or another edition, or delete them first.`
                 : `Delete "${deleting?.name}"? Past orders keep the edition name.`}
             </DialogDescription>
           </DialogHeader>

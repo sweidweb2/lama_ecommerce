@@ -7,12 +7,14 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { firstZodMessage, formString } from "@/lib/actions/form-helpers";
 import {
   createProductEditionSchema,
+  mainEditionLabelSchema,
   updateProductEditionSchema,
 } from "@/lib/validators/product_edition/base";
 import {
   createProductEditionService,
   deleteProductEditionService,
   getProductEditionsService,
+  updateMainEditionLabelService,
   updateProductEditionService,
 } from "@/services/product_edition.service";
 import type { ProductEdition } from "@/types/product";
@@ -121,6 +123,33 @@ export async function deleteProductEditionAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to delete edition",
+    };
+  }
+}
+
+/** Rename the main product choice shown beside the editions. */
+export async function updateMainEditionLabelAction(
+  formData: FormData,
+): Promise<ProductEditionMutationResult> {
+  try {
+    await requireAdmin();
+
+    const parsed = mainEditionLabelSchema.safeParse({
+      product_id: formString(formData, "product_id") ?? "",
+      label: formString(formData, "label"),
+    });
+    if (!parsed.success) {
+      return { success: false, error: firstZodMessage(parsed.error) };
+    }
+
+    await updateMainEditionLabelService(parsed.data);
+    revalidateProductPages();
+    return { success: true };
+  } catch (error) {
+    console.error("Unexpected error in updateMainEditionLabelAction:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to save the name",
     };
   }
 }

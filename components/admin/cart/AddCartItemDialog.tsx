@@ -18,6 +18,7 @@ import { cn, formatPrice } from "@/lib/utils"
 import { toast } from "sonner"
 import { getAdminProductsAction, getProductVariantsAction } from "@/actions/product"
 import { addItemToCartByIdAction } from "@/actions/cart"
+import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
 import { getProductEditionsAction } from "@/actions/product_edition"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
 import type { ProductEdition, ProductWithRelations, ProductVariant } from "@/types/product"
@@ -74,7 +75,9 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
   const variants = useMemo(() => {
     if (editions.length === 0) return allVariants
     if (!selectedEditionId) return []
-    return allVariants.filter((v) => v.edition_id === selectedEditionId)
+    return allVariants.filter(
+      (v) => (v.edition_id ?? MAIN_EDITION_KEY) === selectedEditionId,
+    )
   }, [allVariants, editions.length, selectedEditionId])
 
   const handleEditionChange = (editionId: string) => {
@@ -126,7 +129,8 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
       ])
       setVariants(data)
       setEditions(productEditions)
-      setSelectedEditionId(productEditions.length === 1 ? productEditions[0].id : "")
+      // The main product (no edition) is the first choice.
+      setSelectedEditionId(MAIN_EDITION_KEY)
       setSelectedColor(null)
       setSelectedSize(null)
       setSelectedMaterial(null)
@@ -313,6 +317,15 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
                     <SelectValue placeholder="Select an edition" />
                   </SelectTrigger>
                   <SelectContent>
+                    {(() => {
+                      const product = products.find((p) => p.id === selectedProductId)
+                      return (
+                        <SelectItem value={MAIN_EDITION_KEY}>
+                          {mainEditionLabel(product?.main_edition_label)}
+                          {product ? ` · ${formatPrice(product.price)}` : ""}
+                        </SelectItem>
+                      )
+                    })()}
                     {editions.map((edition) => {
                       const product = products.find((p) => p.id === selectedProductId)
                       return (

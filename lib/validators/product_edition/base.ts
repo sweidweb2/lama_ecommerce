@@ -68,3 +68,18 @@ export const updateProductEditionSchema = z.object({
 
 export type CreateProductEditionInput = z.output<typeof createProductEditionSchema>;
 export type UpdateProductEditionInput = z.output<typeof updateProductEditionSchema>;
+
+// Name of the main product choice shown beside the editions. Empty -> null
+// (displayed as "Standard").
+export const mainEditionLabelSchema = z.object({
+  product_id: z.string().uuid("Product ID must be a valid UUID"),
+  label: z
+    .string()
+    .trim()
+    .max(EDITION_NAME_MAX, `Name must be at most ${EDITION_NAME_MAX} characters`)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null)),
+});
+
+export type MainEditionLabelInput = z.output<typeof mainEditionLabelSchema>;
