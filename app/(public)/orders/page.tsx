@@ -1,5 +1,5 @@
 import { OrdersTable } from "@/components/(public)/orders/OrdersTable";
-import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
+import { getCurrentAuthUserIdFromComponent } from "@/repositories/auth.repository";
 import { getStorefrontOrders } from "@/services/order.service";
 import { getGuestSessionId } from "@/lib/auth/guest-session";
 import { encryptOrderId } from "@/lib/utils/encryption";
@@ -12,7 +12,7 @@ export const metadata = {
 };
 
 export default async function OrdersPage() {
-  const user = await getCurrentAuthUserFromComponent();
+  const user = await getCurrentAuthUserIdFromComponent();
   const sessionId = await getGuestSessionId();
   const orders = await getStorefrontOrders(user?.id ?? null, sessionId);
 

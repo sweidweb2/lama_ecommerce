@@ -643,24 +643,33 @@ export async function getAdminProductStockFlags(
 async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
   const supabase = createSupabasePublicClient();
   // Public RLS already limits reads to variants of active products.
-  const { data, error } = await supabase
-    .from("customised_products")
-    .select("color, size");
+  // The API caps each response at POSTGREST_MAX_ROWS, so page through all
+  // variants; otherwise colors and sizes past the cap vanish from the filter.
+  const data: Array<{ color: string | null; size: string | null }> = [];
+  for (let from = 0; ; from += POSTGREST_MAX_ROWS) {
+    const { data: page, error } = await supabase
+      .from("customised_products")
+      .select("color, size")
+      .order("id", { ascending: true })
+      .range(from, from + POSTGREST_MAX_ROWS - 1);
 
-  if (error) {
-    throw new Error(`Failed to load variant facets: ${error.message}`);
+    if (error) {
+      throw new Error(`Failed to load variant facets: ${error.message}`);
+    }
+    data.push(...(page ?? []));
+    if ((page ?? []).length < POSTGREST_MAX_ROWS) break;
   }
 
   const colorSet = new Map<string, string>();
   const sizeSet = new Map<string, string>();
 
-  for (const row of data ?? []) {
-    const color = (row as { color: string | null }).color?.trim();
+  for (const row of data) {
+    const color = row.color?.trim();
     if (color) {
       const key = color.toUpperCase();
       if (!colorSet.has(key)) colorSet.set(key, color);
     }
-    const size = (row as { size: string | null }).size?.trim();
+    const size = row.size?.trim();
     if (size) {
       const key = size.toUpperCase();
       if (!sizeSet.has(key)) sizeSet.set(key, size);

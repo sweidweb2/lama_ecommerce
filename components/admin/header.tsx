@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/providers/AuthProvider"
-import { logoutService } from "@/services/auth.service"
+import { logoutService } from "@/services/auth-logout.service"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { useState, useMemo, useRef, useEffect } from "react"

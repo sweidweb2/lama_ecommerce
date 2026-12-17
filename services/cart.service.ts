@@ -222,6 +222,25 @@ export async function getCartWithItemsForSession(
 }
 
 /**
+ * Item count and total for the storefront floating cart button.
+ * Same prices as the cart page (reuses getCartWithItemsForSession).
+ */
+export async function getCartSummaryForSession(
+  session: StorefrontOwner,
+): Promise<{ itemCount: number; total: number }> {
+  const result = await getCartWithItemsForSession(session);
+  if (!result.success || !result.data) return { itemCount: 0, total: 0 };
+
+  let itemCount = 0;
+  let total = 0;
+  for (const item of result.data.items) {
+    itemCount += item.quantity;
+    total += item.unitPrice * item.quantity;
+  }
+  return { itemCount, total };
+}
+
+/**
  * Hard delete a cart item for the session.
  * Users: RLS-scoped delete. Guests: service-role delete scoped by session id.
  */

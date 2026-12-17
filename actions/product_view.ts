@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
+import { getCurrentAuthUserIdFromComponent } from "@/repositories/auth.repository";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import {
   getAllProductViewsForAdminService,
@@ -21,7 +21,7 @@ export async function trackProductViewAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     // Read-only: must not refresh/write auth cookies during background tracking.
-    const user = await getCurrentAuthUserFromComponent();
+    const user = await getCurrentAuthUserIdFromComponent();
 
     let userId: string | null = null;
     let sessionId: string | null = null;

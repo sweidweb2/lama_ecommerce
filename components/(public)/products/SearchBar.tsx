@@ -6,7 +6,7 @@ import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { ROUTES } from '@/lib/constants/routes'
 
-const LIVE_SEARCH_DEBOUNCE_MS = 350
+const LIVE_SEARCH_DEBOUNCE_MS = 500
 
 interface SearchBarProps {
     /** Called after navigation (e.g. to close mobile nav sheet) */

@@ -26,6 +26,28 @@ export const getCurrentAuthUserFromComponent = cache(async function getCurrentAu
 });
 
 /**
+ * Current signed-in user's id from the verified session token (Server
+ * Component context). Uses getClaims, which checks the token signature
+ * locally when the project uses asymmetric signing keys (no Auth round trip;
+ * it falls back to an Auth check otherwise), the same check middleware uses.
+ * Use when only the id is needed; use getCurrentAuthUserFromComponent for
+ * the full user (email, metadata).
+ */
+export const getCurrentAuthUserIdFromComponent = cache(
+  async function getCurrentAuthUserIdFromComponent(): Promise<{ id: string } | null> {
+    try {
+      const client = await createSupabaseServerComponentClient();
+      const { data, error } = await client.auth.getClaims();
+      const userId = data?.claims?.sub;
+      if (error || typeof userId !== "string" || !userId) return null;
+      return { id: userId };
+    } catch {
+      return null;
+    }
+  },
+);
+
+/**
  * Get the current authenticated user from a Server Action / Route Handler context.
  * Uses the server action client (read-write cookies) so session can be refreshed.
  */
