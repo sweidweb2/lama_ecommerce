@@ -135,6 +135,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               showText
               brands={brands}
               categories={categories}
+              hasEditions={editions.length > 0}
             />
             <DeleteProductDialog product={adminProduct} showText />
           </div>
@@ -185,10 +186,18 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                       <p className="text-sm font-medium mt-1 truncate">{product.sku || '—'}</p>
                     </div>
                     <div>
-                      <label className="text-sm font-medium text-muted-foreground">Price</label>
+                      <label className="text-sm font-medium text-muted-foreground">
+                        {editions.length > 0 ? 'Default price' : 'Price'}
+                      </label>
                       <p className="text-2xl font-bold text-primary mt-1">
                         {formatPrice(product.price)}
                       </p>
+                      {editions.length > 0 && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Used by editions without their own price. Customers see the
+                          edition prices.
+                        </p>
+                      )}
                     </div>
                     
                   </div>
