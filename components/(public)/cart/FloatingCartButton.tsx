@@ -1,85 +1,74 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
-import { getUserCartWithItemsAction } from "@/actions/cart";
 import { useAuth } from "@/providers/AuthProvider";
 import { ROLES } from "@/lib/constants/roles";
-import type { CartItemWithProduct } from "@/repositories/cart_item.repository";
 
+type CartSummary = { itemCount: number; total: number };
+
+const CART_PATH = "/cart";
 
 export function FloatingCartButton() {
   const router = useRouter();
   const pathname = usePathname();
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const isAdmin = role === ROLES.ADMIN;
-  const [cartData, setCartData] = useState<{
-    itemCount: number;
-    total: number;
-  } | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const userId = user?.id ?? null;
+  const [cartData, setCartData] = useState<CartSummary | null>(null);
+  const previousPathRef = useRef(pathname);
 
   const fetchCart = useCallback(async () => {
     if (isAdmin) {
       setCartData(null);
-      setIsLoading(false);
       return;
     }
     try {
-      setIsLoading(true);
-      const result = await getUserCartWithItemsAction();
-      if (result.success && result.data) {
-        const { items } = result.data;
-        const itemCount = items.reduce((sum: number, item: CartItemWithProduct) => sum + item.quantity, 0);
-        const total = items.reduce(
-          (sum: number, item: CartItemWithProduct) =>
-            sum + item.unitPrice * item.quantity,
-          0
-        );
-        setCartData({ itemCount, total });
-      } else {
-        setCartData(null);
-      }
+      // API route, not a Server Action: it doesn't queue behind or interrupt
+      // page navigation. Keeps the last known value while it loads.
+      const res = await fetch("/api/cart/summary", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load cart summary");
+      const data = (await res.json()) as Partial<CartSummary>;
+      setCartData({
+        itemCount: Number(data.itemCount) || 0,
+        total: Number(data.total) || 0,
+      });
     } catch (error) {
       console.error("Error fetching cart:", error);
       setCartData(null);
-    } finally {
-      setIsLoading(false);
     }
   }, [isAdmin]);
 
-  // Initial fetch
+  // Load once, and again when the signed-in user changes (login merges the
+  // guest cart, logout switches back to the guest cart).
   useEffect(() => {
-    fetchCart();
-  }, [fetchCart]);
+    void fetchCart();
+  }, [fetchCart, userId]);
 
-  // Refresh cart when pathname changes or when cart is updated
+  // Cart changes made elsewhere on the page announce themselves.
   useEffect(() => {
-    if (pathname === "/cart" || isAdmin) return;
-
-    fetchCart();
-
-    // Listen for cart update events
     const handleCartUpdate = () => {
-      fetchCart();
+      void fetchCart();
     };
     window.addEventListener("cart-updated", handleCartUpdate);
+    return () => window.removeEventListener("cart-updated", handleCartUpdate);
+  }, [fetchCart]);
 
-    return () => {
-      window.removeEventListener("cart-updated", handleCartUpdate);
-    };
-  }, [pathname, fetchCart, isAdmin]);
+  // Leaving the cart page (edits, checkout) is the only page change that can
+  // alter the cart, so only that one triggers a reload.
+  useEffect(() => {
+    const previous = previousPathRef.current;
+    previousPathRef.current = pathname;
+    if (previous === CART_PATH && pathname !== CART_PATH) {
+      void fetchCart();
+    }
+  }, [pathname, fetchCart]);
 
   // Don't show for admins or on cart page
-  if (isAdmin || pathname === "/cart") {
-    return null;
-  }
-
-  // Don't show while loading
-  if (isLoading) {
+  if (isAdmin || pathname === CART_PATH) {
     return null;
   }
 
@@ -92,7 +81,7 @@ export function FloatingCartButton() {
 
   return (
     <Button
-      onClick={() => router.push("/cart")}
+      onClick={() => router.push(CART_PATH)}
       className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 h-12 sm:h-14 px-4 sm:px-5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2"
       aria-label="View cart"
     >

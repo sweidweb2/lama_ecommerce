@@ -140,25 +140,10 @@ export async function signupService(
   }
 }
 
-/**
- * Sign out the current user. Call from a client component.
- */
-export async function logoutService(): Promise<{
-  success: boolean;
-  error?: string;
-}> {
-  try {
-    const { error } = await repoSignOut();
-    if (error) return { success: false, error: error.message };
-    return { success: true };
-  } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
-  }
-}
+// Sign-out lives in its own module so the navbar and idle watcher (on every
+// page) don't pull in this file's Zod form schemas. Re-exported here so
+// existing imports keep working.
+export { logoutService } from "@/services/auth-logout.service";
 
 /**
  * Request a password-reset email. Call from a client component.

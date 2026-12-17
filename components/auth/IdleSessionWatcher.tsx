@@ -9,7 +9,7 @@ import {
   IDLE_WARNING_BEFORE_MS,
 } from "@/lib/constants/session"
 import { ROUTES } from "@/lib/constants/routes"
-import { logoutService } from "@/services/auth.service"
+import { logoutService } from "@/services/auth-logout.service"
 
 const IDLE_WARNING_TOAST_ID = "idle-warning"
 

@@ -53,24 +53,29 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     getAdminCategoriesService(),
   ]);
 
-  const stockFlags = await getAdminProductStockFlagsService(
-    pageResult.products.map((p) => p.id),
-  );
+  // Everything below only needs the product ids, so it loads in one round.
+  const productIds = pageResult.products.map((p) => p.id);
+  const hasProducts = productIds.length > 0;
+  const [stockFlags, variants, editions, mainLabels] = await Promise.all([
+    getAdminProductStockFlagsService(productIds),
+    hasProducts
+      ? getProductVariantsByProductIdsService(productIds)
+      : Promise.resolve([]),
+    hasProducts
+      ? getProductEditionsByProductIdsService(productIds)
+      : Promise.resolve([]),
+    // Labels for every listed product; only those with editions are used.
+    hasProducts
+      ? getMainEditionLabelsByProductIdsService(productIds)
+      : Promise.resolve(new Map<string, string | null>()),
+  ]);
 
   const variantsByProductId = new Map<
     string,
     Array<ProductVariant & { edition_name?: string | null }>
   >();
-  if (pageResult.products.length > 0) {
-    const productIds = pageResult.products.map((p) => p.id);
-    const [variants, editions] = await Promise.all([
-      getProductVariantsByProductIdsService(productIds),
-      getProductEditionsByProductIdsService(productIds),
-    ]);
+  if (hasProducts) {
     const productsWithEditions = new Set(editions.map((e) => e.product_id));
-    const mainLabels = await getMainEditionLabelsByProductIdsService(
-      Array.from(productsWithEditions),
-    );
     const editionNameById = new Map(editions.map((e) => [e.id, e.name]));
     for (const variant of variants) {
       const list = variantsByProductId.get(variant.product_id) ?? [];

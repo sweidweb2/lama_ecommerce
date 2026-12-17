@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getOrderDetails = vi.fn();
-const getCurrentAuthUserFromComponent = vi.fn();
+const getCurrentAuthUserIdFromComponent = vi.fn();
 const getGuestSessionId = vi.fn();
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -13,10 +13,10 @@ vi.mock("@/services/order.service", () => ({
 }));
 
 vi.mock("@/repositories/auth.repository", () => ({
-  getCurrentAuthUserFromComponent: ((...args: unknown[]) =>
-    (getCurrentAuthUserFromComponent as (...a: unknown[]) => unknown)(
+  getCurrentAuthUserIdFromComponent: ((...args: unknown[]) =>
+    (getCurrentAuthUserIdFromComponent as (...a: unknown[]) => unknown)(
       ...args,
-    )) as typeof getCurrentAuthUserFromComponent,
+    )) as typeof getCurrentAuthUserIdFromComponent,
 }));
 
 vi.mock("@/lib/auth/guest-session", () => ({
@@ -33,7 +33,7 @@ vi.mock("next/navigation", () => ({
 describe("Order invoice page ownership", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getCurrentAuthUserFromComponent.mockResolvedValue({ id: "user-1" });
+    getCurrentAuthUserIdFromComponent.mockResolvedValue({ id: "user-1" });
     getGuestSessionId.mockResolvedValue("sess-1");
   });
 

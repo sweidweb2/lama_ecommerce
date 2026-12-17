@@ -34,7 +34,7 @@ import { useState, useRef, useEffect } from "react";
 import { cn } from "../../lib/utils";
 import React from "react";
 import { useAuth } from "@/providers/AuthProvider";
-import { logoutService } from "@/services/auth.service";
+import { logoutService } from "@/services/auth-logout.service";
 import { toast } from "sonner";
 import { SearchBar } from "@/components/(public)/products/SearchBar";
 

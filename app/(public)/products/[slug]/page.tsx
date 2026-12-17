@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getCurrentAuthUserFromComponent } from '@/repositories/auth.repository'
+import { getCurrentAuthUserIdFromComponent } from '@/repositories/auth.repository'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
 import { getStorefrontProductEditionsService } from '@/services/product_edition.service'
 import { getProductBySlugService, getRelatedProductsService } from '@/services/product.service'
@@ -93,7 +93,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   // Parallelize remaining PDP data so loading.tsx covers the full wait
   const [user, realVariants, editionsResult, relatedProducts, reviews, questions, canReview] =
     await Promise.all([
-      getCurrentAuthUserFromComponent(),
+      getCurrentAuthUserIdFromComponent(),
       getProductVariantsByProductIdService(product.id),
       // A failure must not look like "no editions" (that would mix the
       // variants of every edition with no picker), so it is kept apart.
@@ -115,7 +115,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
       getProductReviewsService(product.id),
       getProductQuestionsService(product.id),
       // Reviews need a delivered order (auth lookup is cached per request).
-      getCurrentAuthUserFromComponent().then((viewer) =>
+      getCurrentAuthUserIdFromComponent().then((viewer) =>
         viewer ? canUserReviewProductService(viewer.id, product.id) : false,
       ),
     ])

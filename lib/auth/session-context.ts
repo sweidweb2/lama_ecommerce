@@ -1,6 +1,6 @@
 import {
   getCurrentAuthUserFromAction,
-  getCurrentAuthUserFromComponent,
+  getCurrentAuthUserIdFromComponent,
 } from "@/repositories/auth.repository";
 import {
   getGuestSessionId,
@@ -55,6 +55,6 @@ export async function resolveStorefrontSession(
  * Never pass createGuestIfMissing — SC cannot mint cookies safely here.
  */
 export async function resolveStorefrontSessionForComponent(): Promise<SessionContext | null> {
-  const user = await getCurrentAuthUserFromComponent();
+  const user = await getCurrentAuthUserIdFromComponent();
   return resolveFromAuthUser(user?.id, { createGuestIfMissing: false });
 }

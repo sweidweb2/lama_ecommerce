@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { IdleSessionWatcher } from "@/components/auth/IdleSessionWatcher";
@@ -71,6 +71,36 @@ interface AuthProviderProps {
   initialProfile?: Profile | null;
 }
 
+/**
+ * Per-tab marker: the guest handoff already succeeded for this user, so page
+ * loads in the same tab skip the server call. Cleared on sign-out.
+ */
+const HANDOFF_DONE_KEY = "aviora:guest-handoff-done";
+
+function isHandoffDone(userId: string): boolean {
+  try {
+    return window.sessionStorage.getItem(HANDOFF_DONE_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+
+function markHandoffDone(userId: string) {
+  try {
+    window.sessionStorage.setItem(HANDOFF_DONE_KEY, userId);
+  } catch {
+    // Storage unavailable (private mode): the handoff simply runs again.
+  }
+}
+
+function clearHandoffDone() {
+  try {
+    window.sessionStorage.removeItem(HANDOFF_DONE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 async function clearStaleLocalSession() {
   await supabase.auth.signOut({ scope: "local" });
 }
@@ -79,6 +109,8 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
   const [profile, setProfile] = useState<Profile | null>(initialProfile ?? null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  // User id whose profile is loaded or loading; avoids duplicate fetches.
+  const profileUserIdRef = useRef<string | null>(initialProfile?.user_id ?? null);
 
   useEffect(() => {
     // 1. Initial user check
@@ -98,7 +130,7 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
         }
         setUser(session?.user ?? null);
         if (!initialProfile && session?.user) {
-          fetchProfile();
+          fetchProfile(session.user.id);
         } else {
           setLoading(false);
         }
@@ -112,7 +144,14 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
       }
     };
 
-    const runGuestHandoff = async (event: "SIGNED_IN" | "INITIAL_SESSION") => {
+    const runGuestHandoff = async (
+      event: "SIGNED_IN" | "INITIAL_SESSION",
+      userId: string,
+    ) => {
+      // Already done in this tab for this user: nothing left to claim, since
+      // signed-in carts and wishlists are stored on the user, not the guest id.
+      if (isHandoffDone(userId)) return;
+
       // onAuthStateChange can fire before @supabase/ssr finishes writing cookies,
       // so the server action briefly sees no session. Retry with short backoff.
       let result: GuestHandoffResult | null = null;
@@ -131,7 +170,10 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
           return;
         }
 
-        if (result.success) return;
+        if (result.success) {
+          markHandoffDone(userId);
+          return;
+        }
         if (result.failedStep !== "auth") break;
       }
 
@@ -154,26 +196,33 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       setUser(session?.user ?? null);
 
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        fetchProfile();
+      if (event === "SIGNED_IN") {
+        // Skipped when this user's profile is already loaded or loading
+        // (supabase-js can emit SIGNED_IN on page load as well).
+        if (session?.user) fetchProfile(session.user.id);
 
         // Claim orders + merge cart + claim wishlist; cookie cleared only on full success
-        if (event === "SIGNED_IN") {
-          void runGuestHandoff("SIGNED_IN");
+        if (session?.user) {
+          void runGuestHandoff("SIGNED_IN", session.user.id);
         }
       } else if (event === "INITIAL_SESSION") {
         // Email-confirm / hard refresh: often INITIAL_SESSION instead of SIGNED_IN.
         // No-ops when there is no guest cookie.
         if (session?.user) {
-          void runGuestHandoff("INITIAL_SESSION");
+          void runGuestHandoff("INITIAL_SESSION", session.user.id);
         }
       } else if (event === "SIGNED_OUT") {
+        profileUserIdRef.current = null;
+        clearHandoffDone();
         setProfile(null);
         setLoading(false);
       }
+      // TOKEN_REFRESHED: same user and profile, nothing to reload.
     });
 
-    async function fetchProfile() {
+    async function fetchProfile(userId: string) {
+      if (profileUserIdRef.current === userId) return;
+      profileUserIdRef.current = userId;
       try {
         setLoading(true);
         const res = await fetch("/api/auth/profile");
@@ -181,9 +230,11 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
           const data = await res.json();
           setProfile(data.profile);
         } else {
+          profileUserIdRef.current = null;
           setProfile(null);
         }
       } catch (err) {
+        profileUserIdRef.current = null;
         console.error("Auth: Failed to fetch profile", err);
       } finally {
         setLoading(false);

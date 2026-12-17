@@ -1,6 +1,18 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerActionClient } from "@/lib/supabase/server";
 import { fetchProfileNameMap } from "@/lib/repositories/profile-name-map";
+import { POSTGREST_MAX_ROWS } from "@/lib/constants/supabase";
+
+/** Ids per `.in()` look-up, keeping request URLs well under server limits. */
+const ID_CHUNK_SIZE = 200;
+
+function chunkIds(ids: string[]): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += ID_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + ID_CHUNK_SIZE));
+  }
+  return chunks;
+}
 
 /** Admin list item: question with product name, user name, and latest answer text. */
 export interface AdminQuestionRow {
@@ -34,32 +46,68 @@ export async function getAdminQuestions(): Promise<AdminQuestionRow[]> {
   try {
     const supabase = createSupabaseAdminClient();
 
-    const { data: questions, error: qError } = await (supabase as any)
-      .from("product_questions")
-      .select("id, product_id, user_id, question, is_approved, created_at")
-      .order("created_at", { ascending: false });
+    // The API caps each response at POSTGREST_MAX_ROWS: page through every
+    // question instead of silently dropping the oldest ones.
+    const questions: any[] = [];
+    for (let from = 0; ; from += POSTGREST_MAX_ROWS) {
+      const { data: page, error: qError } = await (supabase as any)
+        .from("product_questions")
+        .select("id, product_id, user_id, question, is_approved, created_at")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, from + POSTGREST_MAX_ROWS - 1);
 
-    if (qError || !questions?.length) {
-      if (qError) console.error("Failed to fetch product_questions:", qError);
-      return [];
+      if (qError) {
+        console.error("Failed to fetch product_questions:", qError);
+        return [];
+      }
+      questions.push(...(page ?? []));
+      if ((page ?? []).length < POSTGREST_MAX_ROWS) break;
     }
 
-    const productIds = [...new Set(questions.map((q: any) => q.product_id))];
+    if (!questions.length) return [];
 
-    const [{ data: products }, profileMap, { data: answers }] = await Promise.all([
-      productIds.length
-        ? (supabase as any).from("products").select("id, name").in("id", productIds)
-        : { data: [] },
+    const productIds = [...new Set(questions.map((q: any) => q.product_id as string))];
+    const questionIds = questions.map((q: any) => q.id as string);
+
+    // Look-ups by id go in chunks so the request URL stays short however many
+    // questions there are; chunks run in parallel.
+    const [productRows, profileMap, answerRows] = await Promise.all([
+      Promise.all(
+        chunkIds(productIds).map(async (ids) => {
+          const { data } = await (supabase as any)
+            .from("products")
+            .select("id, name")
+            .in("id", ids);
+          return (data ?? []) as Array<{ id: string; name: string }>;
+        }),
+      ).then((chunks) => chunks.flat()),
       fetchProfileNameMap(
         supabase as any,
         questions.map((q: { user_id: string | null }) => q.user_id),
       ),
-      (supabase as any)
-        .from("product_answers")
-        .select("product_question_id, answer")
-        .in("product_question_id", questions.map((q: any) => q.id))
-        .order("created_at", { ascending: false }),
+      Promise.all(
+        chunkIds(questionIds).map(async (ids) => {
+          const { data } = await (supabase as any)
+            .from("product_answers")
+            .select("product_question_id, answer, created_at")
+            .in("product_question_id", ids)
+            .order("created_at", { ascending: false });
+          return (data ?? []) as Array<{
+            product_question_id: string;
+            answer: string;
+            created_at: string;
+          }>;
+        }),
+      ).then((chunks) =>
+        // Newest first across chunks (each chunk is already sorted).
+        chunks
+          .flat()
+          .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)),
+      ),
     ]);
+    const products = productRows;
+    const answers = answerRows;
 
     const productMap = new Map<string, string>();
     (products ?? []).forEach((p: { id: string; name: string }) => productMap.set(p.id, p.name));

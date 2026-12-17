@@ -2,7 +2,7 @@ import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { PrintInvoiceButton } from "@/components/(public)/orders/PrintInvoiceButton";
-import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
+import { getCurrentAuthUserIdFromComponent } from "@/repositories/auth.repository";
 import { getOrderDetails } from "@/services/order.service";
 import { getGuestSessionId } from "@/lib/auth/guest-session";
 import { resolveEncryptedOrRawId } from "@/lib/utils/encryption";
@@ -37,7 +37,7 @@ export default async function OrderInvoicePage({
     // Keep raw id from URL
   }
 
-  const user = await getCurrentAuthUserFromComponent();
+  const user = await getCurrentAuthUserIdFromComponent();
   const sessionId = await getGuestSessionId();
   const accessToken =
     typeof resolvedSearchParams?.t === "string"

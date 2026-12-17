@@ -24,9 +24,15 @@ import type { Database } from "@/types/supabase";
 function ensureGuestSessionCookie(
   request: NextRequest,
   response: NextResponse,
+  user: { id: string } | null = null,
 ): NextResponse {
   const existing = request.cookies.get(GUEST_SESSION_COOKIE)?.value;
   const decision = resolveGuestSessionCookie(existing);
+  // Signed-in users never need a fresh guest id: it would hold no data, and
+  // minting one made the login handoff (claim orders, merge cart, claim
+  // wishlist) run again on every full page load. An existing guest cookie is
+  // still kept alive so a pending handoff can finish.
+  if (user && decision.minted) return response;
   response.cookies.set(GUEST_SESSION_COOKIE, decision.value, decision.options);
   return response;
 }
@@ -216,7 +222,7 @@ export async function middleware(request: NextRequest) {
       copyCookies(response, redirectResponse);
       return redirectResponse;
     }
-    return ensureGuestSessionCookie(request, response);
+    return ensureGuestSessionCookie(request, response, user);
   }
 
   // Public routes - no protection needed (storefront, other auth pages, etc.)
@@ -227,8 +233,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/search");
 
   if (isPublicRoute) {
-    const { response } = await refreshSession(request);
-    return ensureGuestSessionCookie(request, response);
+    const { response, user } = await refreshSession(request);
+    return ensureGuestSessionCookie(request, response, user);
   }
 
   // Cart — guests and customers only; admins are redirected to the panel
@@ -241,7 +247,7 @@ export async function middleware(request: NextRequest) {
       copyCookies(response, redirectResponse);
       return redirectResponse;
     }
-    return ensureGuestSessionCookie(request, response);
+    return ensureGuestSessionCookie(request, response, user);
   }
 
   // Wishlist — guests and customers only; admins are redirected to the panel
@@ -254,7 +260,7 @@ export async function middleware(request: NextRequest) {
       copyCookies(response, redirectResponse);
       return redirectResponse;
     }
-    return ensureGuestSessionCookie(request, response);
+    return ensureGuestSessionCookie(request, response, user);
   }
 
   // Guest order history / details — mint cookie on cold hits (does not recover expired sessions)
@@ -262,8 +268,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/orders") ||
     pathname.startsWith("/order_details")
   ) {
-    const { response } = await refreshSession(request);
-    return ensureGuestSessionCookie(request, response);
+    const { response, user } = await refreshSession(request);
+    return ensureGuestSessionCookie(request, response, user);
   }
 
   // Account routes - customers only; admins use /admin/account

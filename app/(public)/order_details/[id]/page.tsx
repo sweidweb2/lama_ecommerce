@@ -24,7 +24,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { OrderBreadcrumbs } from "@/components/(public)/orders/OrderBreadcrumbs";
-import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
+import { getCurrentAuthUserIdFromComponent } from "@/repositories/auth.repository";
 import { getOrderDetails } from "@/services/order.service";
 import { getGuestSessionId } from "@/lib/auth/guest-session";
 import { resolveEncryptedOrRawId } from "@/lib/utils/encryption";
@@ -111,7 +111,7 @@ export default async function OrderDetailsPage({
 
   // Determine identity — always pass guest session when present so auth users
   // can still open unclaimed guest orders via cookie fallback.
-  const user = await getCurrentAuthUserFromComponent();
+  const user = await getCurrentAuthUserIdFromComponent();
   const sessionId = await getGuestSessionId();
   const accessToken =
     typeof resolvedSearchParams?.t === "string"
