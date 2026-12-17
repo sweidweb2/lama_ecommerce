@@ -11,6 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AdminFormDialog } from "@/components/admin/shared/admin-form-dialog";
+import { AdminSearchSelect } from "@/components/admin/shared/AdminSearchSelect";
+import {
+  searchAdminProductOptionsAction,
+  searchAdminUserOptionsAction,
+} from "@/actions/admin_lookup";
 import { createQuestionAction } from "@/actions/product_question";
 
 export type AdminQuestion = {
@@ -36,14 +41,11 @@ export interface ProfileOption {
   name: string;
 }
 
-interface CreateQuestionDialogProps {
-  products: ProductOption[];
-  profiles: ProfileOption[];
-}
-
 type CreateValues = {
   productId: string;
+  productLabel: string;
   userId: string;
+  userLabel: string;
   question: string;
   answer: string;
   isApproved: string;
@@ -51,13 +53,15 @@ type CreateValues = {
 
 const INITIAL: CreateValues = {
   productId: "",
+  productLabel: "",
   userId: NONE_VALUE,
+  userLabel: "",
   question: "",
   answer: "",
   isApproved: "false",
 };
 
-export function CreateQuestionDialog({ products, profiles }: CreateQuestionDialogProps) {
+export function CreateQuestionDialog() {
   const router = useRouter();
 
   return (
@@ -99,45 +103,43 @@ export function CreateQuestionDialog({ products, profiles }: CreateQuestionDialo
             <Label htmlFor="qa-product">
               Product <span className="text-destructive">*</span>
             </Label>
-            <Select
+            <AdminSearchSelect
+              id="qa-product"
               value={values.productId}
-              onValueChange={(value) =>
-                setValues((prev) => ({ ...prev, productId: value }))
+              valueLabel={values.productLabel}
+              onChange={(option) =>
+                setValues((prev) => ({
+                  ...prev,
+                  productId: option?.id ?? "",
+                  productLabel: option?.name ?? "",
+                }))
               }
-            >
-              <SelectTrigger id="qa-product">
-                <SelectValue placeholder="Select a product" />
-              </SelectTrigger>
-              <SelectContent>
-                {products.map((product) => (
-                  <SelectItem key={product.id} value={product.id}>
-                    {product.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              search={searchAdminProductOptionsAction}
+              placeholder="Select a product"
+              searchPlaceholder="Search products…"
+            />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="qa-user">User (optional)</Label>
-            <Select
-              value={values.userId}
-              onValueChange={(value) =>
-                setValues((prev) => ({ ...prev, userId: value }))
+            <AdminSearchSelect
+              id="qa-user"
+              value={values.userId === NONE_VALUE ? "" : values.userId}
+              valueLabel={
+                values.userId === NONE_VALUE ? "Guest / Anonymous" : values.userLabel
               }
-            >
-              <SelectTrigger id="qa-user">
-                <SelectValue placeholder="Select a user or leave as guest" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE_VALUE}>Guest / Anonymous</SelectItem>
-                {profiles.map((profile) => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(option) =>
+                setValues((prev) => ({
+                  ...prev,
+                  userId: option?.id ?? NONE_VALUE,
+                  userLabel: option?.name ?? "",
+                }))
+              }
+              search={searchAdminUserOptionsAction}
+              placeholder="Select a user or leave as guest"
+              searchPlaceholder="Search by name or email…"
+              noneLabel="Guest / Anonymous"
+            />
           </div>
 
           <div className="space-y-2">

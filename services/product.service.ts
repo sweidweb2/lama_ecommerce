@@ -9,6 +9,7 @@ import {
   createProduct,
   getAdminProducts,
   getAdminProductOptions,
+  searchAdminProductOptions,
   getAdminProductsPage,
   getAdminProductCatalogStats,
   getAdminProductStockFlags,
@@ -99,6 +100,20 @@ export async function getAdminProductsService(): Promise<ProductWithRelations[]>
     return [];
   }
   return getAdminProducts();
+}
+
+/**
+ * Product options matching a search, for searchable admin dropdowns.
+ */
+export async function searchAdminProductOptionsService(
+  query: string,
+): Promise<AdminProductOption[]> {
+  try {
+    await requireAdmin();
+  } catch {
+    return [];
+  }
+  return searchAdminProductOptions(query);
 }
 
 /**

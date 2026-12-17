@@ -26,7 +26,6 @@ import { EditQuestionDialog } from "@/components/admin/qa/edit_form";
 import { DeleteQuestionDialog } from "@/components/admin/qa/delete_dialog";
 import { ViewQuestionDialog } from "@/components/admin/qa/view_dialog";
 import type { AdminQuestionRow } from "@/repositories/product_question.repository";
-import type { ProductOption, ProfileOption } from "./create_form";
 import { X } from "lucide-react";
 
 type QaStatusKey = "pending" | "needs_answer" | "pending_approval" | "answered";
@@ -66,12 +65,10 @@ const getStatusVariant = (approved: boolean, answer: string | null) => {
 
 interface QATableProps {
   questions: AdminQuestionRow[];
-  products: ProductOption[];
-  profiles: ProfileOption[];
   error?: string | null;
 }
 
-export function QATable({ questions, products, profiles, error }: QATableProps) {
+export function QATable({ questions, error }: QATableProps) {
   const [searchFilter, setSearchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -126,7 +123,7 @@ export function QATable({ questions, products, profiles, error }: QATableProps) 
           </p>
         </div>
         <div className="mt-1">
-          <CreateQuestionDialog products={products} profiles={profiles} />
+          <CreateQuestionDialog />
         </div>
       </div>
 
