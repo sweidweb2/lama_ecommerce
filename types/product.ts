@@ -58,10 +58,29 @@ export interface ProductImage {
   created_at: string;
 }
 
+/**
+ * Edition of a product (e.g. "Original" / "Copy A"): own name, description and
+ * optional price. Variants of the product belong to one edition when the
+ * product has editions.
+ */
+export interface ProductEdition {
+  id: UUID;
+  product_id: UUID;
+  name: string;
+  description: string | null;
+  /** NULL = product base price. A variant price_override still wins. */
+  price: number | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 // Customised product = variant (size/color/material/stock)
 export interface ProductVariant {
   id: UUID;
   product_id: UUID;
+  /** Edition this variant belongs to; null when the product has no editions. */
+  edition_id?: UUID | null;
   color: string | null;
   size: string | null;
   material: string | null;
@@ -130,6 +149,7 @@ export interface ProductWithRelations extends Product {
   category?: Category | null;
   images?: ProductImage[];
   variants?: ProductVariant[];
+  editions?: ProductEdition[];
   stats?: ProductStats | null;
   /** True when no variant has quantity_stock > 0 (including no variants). */
   is_out_of_stock?: boolean;

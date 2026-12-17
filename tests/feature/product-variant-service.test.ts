@@ -13,6 +13,13 @@ vi.mock("@/lib/auth/require-admin", () => ({
   requireAdmin: (...args: unknown[]) => requireAdmin(...args),
 }));
 
+const getProductEditionsByProductId = vi.fn();
+
+vi.mock("@/repositories/product_edition.repository", () => ({
+  getProductEditionsByProductId: (...args: unknown[]) =>
+    getProductEditionsByProductId(...args),
+}));
+
 vi.mock("@/repositories/product_variant.repository", () => ({
   createProductVariant: (...args: unknown[]) => createProductVariant(...args),
   updateProductVariant: (...args: unknown[]) => updateProductVariant(...args),
@@ -41,6 +48,7 @@ const createInput = {
 describe("product_variant.service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getProductEditionsByProductId.mockResolvedValue([]);
   });
 
   it("createProductVariantService rejects non-admin", async () => {

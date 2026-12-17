@@ -17,7 +17,12 @@ function escapeHtml(value: string): string {
 }
 
 function variantLabel(item: OrderItem): string {
-  const parts = [item.size_snapshot, item.material_snapshot, item.color_snapshot]
+  const parts = [
+    item.edition_snapshot,
+    item.size_snapshot,
+    item.material_snapshot,
+    item.color_snapshot,
+  ]
     .filter((part): part is string => Boolean(part && part.trim()))
     .map((part) => escapeHtml(part));
   return parts.length > 0 ? parts.join(" · ") : "—";

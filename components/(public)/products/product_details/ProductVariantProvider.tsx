@@ -3,6 +3,9 @@
 import { createContext, useContext, useState, ReactNode } from 'react'
 
 interface ProductVariantContextType {
+  /** Selected edition (products sold as e.g. Original / Copy A). */
+  selectedEditionId: string | null
+  setSelectedEditionId: (id: string | null) => void
   selectedVariantId: string | null
   setSelectedVariantId: (id: string | null) => void
   selectedColor: string | null
@@ -11,13 +14,23 @@ interface ProductVariantContextType {
 
 const ProductVariantContext = createContext<ProductVariantContextType | undefined>(undefined)
 
-export function ProductVariantProvider({ children }: { children: ReactNode }) {
+export function ProductVariantProvider({
+  children,
+  initialEditionId = null,
+}: {
+  children: ReactNode
+  /** Edition selected on first render (first available edition). */
+  initialEditionId?: string | null
+}) {
+  const [selectedEditionId, setSelectedEditionId] = useState<string | null>(initialEditionId)
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
   const [selectedColor, setSelectedColor] = useState<string | null>(null)
 
   return (
     <ProductVariantContext.Provider
       value={{
+        selectedEditionId,
+        setSelectedEditionId,
         selectedVariantId,
         setSelectedVariantId,
         selectedColor,

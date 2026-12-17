@@ -272,6 +272,11 @@ export default async function OrderDetailsPage({
                                 >
                                   {productName}
                                 </span>
+                                {item.edition_snapshot && (
+                                  <span className="block text-xs font-normal text-muted-foreground">
+                                    Edition: {item.edition_snapshot}
+                                  </span>
+                                )}
                               </TableCell>
                               <TableCell>
                                 <span

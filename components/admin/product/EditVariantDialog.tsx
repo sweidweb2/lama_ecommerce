@@ -20,10 +20,15 @@ import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
   MAX_SERVER_ACTION_UPLOAD_LABEL,
 } from "@/lib/constants/uploads"
+import { cn } from "@/lib/utils"
+import { resolveEditionPrice } from "@/lib/pricing/variant-price"
+import type { ProductEdition } from "@/types/product"
 
 interface EditVariantDialogProps {
   variant: ProductVariant
   productPrice: number
+  /** Product editions; when present the variant must belong to one. */
+  editions?: ProductEdition[]
 }
 
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
@@ -31,8 +36,14 @@ const SHOE_SIZES = ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', 
 const NUMERIC_SIZES = ['28', '30', '32', '34', '36', '38', '40', '42', '44', '46']
 const ALPHABETIC_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
 
-export function EditVariantDialog({ variant, productPrice }: EditVariantDialogProps) {
+export function EditVariantDialog({
+  variant,
+  productPrice,
+  editions = [],
+}: EditVariantDialogProps) {
   const router = useRouter()
+  const hasEditions = editions.length > 0
+  const [editionId, setEditionId] = useState<string>("")
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
@@ -94,10 +105,11 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
       setQuantityStock(variant.quantity_stock.toString())
       setSkuVariant(variant.sku_variant || "")
       setPriceOverride(variant.price_override?.toString() || "")
+      setEditionId(variant.edition_id ?? (editions.length === 1 ? editions[0].id : ""))
       setErrors({})
       setFormError(null)
     }
-  }, [open, variant])
+  }, [open, variant, editions])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -109,8 +121,14 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
     const trimmedSkuVariant = skuVariant.trim() || null
     const finalColor = customColorHex || colorHex || null
 
+    if (hasEditions && !editionId) {
+      setErrors({ edition_id: "Choose an edition" })
+      return
+    }
+
     const candidate: z.input<typeof updateProductVariantSchema> = {
       product_id: variant.product_id,
+      ...(hasEditions ? { edition_id: editionId } : {}),
       color: finalColor,
       size: finalSize,
       material: trimmedMaterial,
@@ -147,6 +165,9 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
       const formData = new FormData()
       formData.set("variant_id", variant.id)
       formData.set("product_id", variant.product_id)
+      if (hasEditions) {
+        formData.set("edition_id", editionId)
+      }
       formData.set("color", parsed.data.color ?? "")
       formData.set("size", parsed.data.size ?? "")
       formData.set("material", parsed.data.material ?? "")
@@ -194,6 +215,9 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
     setOpen(false)
   }
 
+  const selectedEdition = editions.find((edition) => edition.id === editionId)
+  const fallbackPrice = resolveEditionPrice(selectedEdition?.price, productPrice)
+
   const handleSizeSelect = (selectedSize: string) => {
     setSize(selectedSize === size ? "" : selectedSize)
     if (selectedSize !== size) {
@@ -228,6 +252,45 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
           <form onSubmit={handleSubmit} className="space-y-6">
             {formError && (
               <p className="text-sm text-destructive">{formError}</p>
+            )}
+
+            {hasEditions && (
+              <div className="space-y-2">
+                <Label>
+                  Edition <span className="text-destructive">*</span>
+                </Label>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Edition">
+                  {editions.map((edition) => {
+                    const isSelected = editionId === edition.id
+                    return (
+                      <button
+                        key={edition.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          setEditionId(edition.id)
+                          setErrors((current) => ({ ...current, edition_id: undefined }))
+                        }}
+                        className={cn(
+                          "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                          isSelected
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border hover:border-primary/50",
+                        )}
+                      >
+                        <span className="block font-medium">{edition.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatPrice(resolveEditionPrice(edition.price, productPrice))}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {errors.edition_id && (
+                  <p className="text-xs text-destructive">{errors.edition_id}</p>
+                )}
+              </div>
             )}
 
             <div className="space-y-2">
@@ -485,10 +548,12 @@ export function EditVariantDialog({ variant, productPrice }: EditVariantDialogPr
                 min="0"
                 value={priceOverride}
                 onChange={(e) => setPriceOverride(e.target.value)}
-                placeholder={`Base price: ${formatPrice(productPrice)}`}
+                placeholder={`Default: ${formatPrice(fallbackPrice)}`}
               />
               <p className="text-xs text-muted-foreground">
-                Leave empty to use base product price ({formatPrice(productPrice)})
+                {hasEditions
+                  ? `Leave empty to use the edition price (${formatPrice(fallbackPrice)})`
+                  : `Leave empty to use base product price (${formatPrice(productPrice)})`}
               </p>
               {errors.price_override && (
                 <p className="text-xs text-destructive">{errors.price_override}</p>

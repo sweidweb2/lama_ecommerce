@@ -17,6 +17,11 @@ const WISHLIST_SELECT = `
     size,
     material,
     price_override,
+    edition:product_editions!customised_products_edition_fk (
+      id,
+      name,
+      price
+    ),
     products (
       id,
       name,
@@ -55,10 +60,12 @@ export type MappedWishlistItem = {
     color: string | null;
     size: string | null;
     material: string | null;
+    /** Edition name; null when the product has no editions. */
+    edition: string | null;
   };
   product: Record<string, unknown> | null;
   isUnavailable: boolean;
-  /** COALESCE(price_override, products.price); 0 when unavailable. */
+  /** price_override -> edition price -> products.price; 0 when unavailable. */
   unitPrice: number;
 };
 
@@ -79,6 +86,7 @@ export function mapWishlistJoinRow(item: {
     size: string | null;
     material: string | null;
     price_override?: number | string | null;
+    edition?: { id?: string; name: string; price: number | string | null } | null;
     products?: Record<string, unknown> | null;
   } | null;
 }): MappedWishlistItem | null {
@@ -90,6 +98,7 @@ export function mapWishlistJoinRow(item: {
     color: customised.color,
     size: customised.size,
     material: customised.material,
+    edition: customised.edition?.name ?? null,
   };
 
   const productData = customised.products;
@@ -107,6 +116,7 @@ export function mapWishlistJoinRow(item: {
   const unitPrice = resolveCartUnitPrice(
     customised.price_override,
     productData.price as number | string,
+    customised.edition?.price,
   );
 
   return {

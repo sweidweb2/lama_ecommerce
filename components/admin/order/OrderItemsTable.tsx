@@ -1,5 +1,6 @@
 'use client'
 
+import { formatVariantLabel } from "@/lib/products/variant-label"
 import { useState, useMemo } from "react"
 import {
   Table,
@@ -317,25 +318,9 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       <div className="max-w-[150px] truncate" title={
-                        item.color_snapshot || item.size_snapshot || item.material_snapshot
-                          ? [
-                              item.color_snapshot,
-                              item.size_snapshot,
-                              item.material_snapshot,
-                            ]
-                              .filter(Boolean)
-                              .join(" / ")
-                          : "—"
+                        formatVariantLabel({ edition: item.edition_snapshot, color: item.color_snapshot, size: item.size_snapshot, material: item.material_snapshot }) || "—"
                       }>
-                        {item.color_snapshot || item.size_snapshot || item.material_snapshot
-                          ? [
-                              item.color_snapshot,
-                              item.size_snapshot,
-                              item.material_snapshot,
-                            ]
-                              .filter(Boolean)
-                              .join(" / ")
-                          : "—"}
+                        {formatVariantLabel({ edition: item.edition_snapshot, color: item.color_snapshot, size: item.size_snapshot, material: item.material_snapshot }) || "—"}
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{formatPrice(item.price_snapshot || 0)}</TableCell>
