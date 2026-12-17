@@ -14,6 +14,7 @@ import { z } from "zod"
 import { updateProductVariantSchema } from "@/lib/validators/product_variant/update"
 import { COLOR_PALETTE } from "@/lib/constants/color-palette"
 import { ChromePicker } from "react-color"
+import { CustomColorInput } from "@/components/admin/product/CustomColorInput"
 import { toast } from "sonner"
 import type { ProductVariant } from "./VariantsTable"
 import {
@@ -405,45 +406,14 @@ export function EditVariantDialog({
                 ))}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="custom-color" className="text-xs text-muted-foreground">
-                  Or enter custom hex color
-                </Label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setColorPickerOpen(true)}
-                    className="w-10 h-10 rounded-md border-2 border-border shrink-0 cursor-pointer hover:border-primary/50 transition-colors"
-                    style={{ backgroundColor: customColorHex || "#ffffff" }}
-                    title="Click to open color picker"
-                  />
-                  <Input
-                    id="custom-color"
-                    type="text"
-                    value={customColorHex}
-                    onChange={(e) => {
-                      let value = e.target.value.trim()
-                      if (value && !value.startsWith("#")) {
-                        value = "#" + value
-                      }
-                      if (value === "" || /^#[0-9A-Fa-f]{0,6}$/.test(value)) {
-                        setCustomColorHex(value.toUpperCase())
-                        if (value) {
-                          setColorHex("")
-                        }
-                      }
-                    }}
-                    placeholder="#000000"
-                    className="font-mono"
-                    maxLength={7}
-                  />
-                </div>
-                {customColorHex && (
-                  <p className="text-xs text-muted-foreground">
-                    Custom color: <span className="font-medium font-mono">{customColorHex}</span>
-                  </p>
-                )}
-              </div>
+              <CustomColorInput
+                value={customColorHex}
+                onChange={(hex) => {
+                  setCustomColorHex(hex)
+                  if (hex) setColorHex("") // Deselect palette color when a custom one is set
+                }}
+                onOpenPicker={() => setColorPickerOpen(true)}
+              />
 
               {colorPickerOpen && (
                 <div
