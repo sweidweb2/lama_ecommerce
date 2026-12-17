@@ -55,7 +55,7 @@ export type AdminProductRow = AdminProduct & {
   encryptedId?: string;
   hasLowStock?: boolean;
   hasOutOfStock?: boolean;
-  variants?: ProductVariant[];
+  variants?: Array<ProductVariant & { edition_name?: string | null }>;
 };
 
 type GridProduct = ProductWithRelations & { encryptedId?: string };

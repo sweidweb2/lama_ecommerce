@@ -80,6 +80,8 @@ export interface OrderItem {
   size_snapshot: string | null;
   material_snapshot: string | null;
   color_snapshot: string | null;
+  /** Edition name at checkout (null for products without editions). */
+  edition_snapshot?: string | null;
   created_at: string;
 }
 

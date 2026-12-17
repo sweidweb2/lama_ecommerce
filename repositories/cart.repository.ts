@@ -1,3 +1,4 @@
+import { resolveVariantUnitPrice } from "@/lib/pricing/variant-price";
 import {
   createSupabaseServerActionClient,
   createSupabaseServerComponentClient,
@@ -548,6 +549,9 @@ export async function listCartsForAdmin(
           quantity,
           customised_products (
             price_override,
+            edition:product_editions!customised_products_edition_fk (
+              price
+            ),
             products (
               price
             )
@@ -564,16 +568,17 @@ export async function listCartsForAdmin(
           quantity: number;
           customised_products: {
             price_override: number | null;
+            edition: { price: number | null } | null;
             products: { price: number } | null;
           } | null;
         }>) {
           const cartId = row.cart_id;
           const quantity = Number(row.quantity) || 0;
-          const basePrice = row.customised_products?.products?.price ?? 0;
-          const override = row.customised_products?.price_override;
-          const price = Number(
-            override !== null && override !== undefined ? override : basePrice,
-          );
+          const price = resolveVariantUnitPrice({
+            priceOverride: row.customised_products?.price_override,
+            editionPrice: row.customised_products?.edition?.price,
+            basePrice: row.customised_products?.products?.price ?? 0,
+          });
           const current = totalsByCartId.get(cartId) ?? {
             items: 0,
             total: 0,

@@ -155,6 +155,7 @@ export default async function OrderInvoicePage({
             <tbody>
               {items.map((item) => {
                 const options = [
+                  item.edition_snapshot,
                   item.size_snapshot,
                   item.color_snapshot,
                   item.material_snapshot,

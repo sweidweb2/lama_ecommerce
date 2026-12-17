@@ -469,6 +469,7 @@ export type Database = {
           size_snapshot: string | null
           material_snapshot: string | null
           color_snapshot: string | null
+          edition_snapshot: string | null
           created_at: string
         }
         Insert: {
@@ -481,6 +482,7 @@ export type Database = {
           size_snapshot?: string | null
           material_snapshot?: string | null
           color_snapshot?: string | null
+          edition_snapshot?: string | null
           created_at?: string
         }
         Update: {
@@ -493,6 +495,7 @@ export type Database = {
           size_snapshot?: string | null
           material_snapshot?: string | null
           color_snapshot?: string | null
+          edition_snapshot?: string | null
           created_at?: string
         }
         Relationships: [
@@ -726,6 +729,47 @@ export type Database = {
         }
         Relationships: []
       }
+      product_editions: {
+        Row: {
+          id: string
+          product_id: string
+          name: string
+          description: string | null
+          price: number | null
+          sort_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          product_id: string
+          name: string
+          description?: string | null
+          price?: number | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          product_id?: string
+          name?: string
+          description?: string | null
+          price?: number | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_editions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customised_products: {
         Row: {
           id: string
@@ -736,6 +780,7 @@ export type Database = {
           quantity_stock: number
           sku_variant: string | null
           price_override: number | null
+          edition_id: string | null
           created_at: string
         }
         Insert: {
@@ -747,6 +792,7 @@ export type Database = {
           quantity_stock?: number
           sku_variant?: string | null
           price_override?: number | null
+          edition_id?: string | null
           created_at?: string
         }
         Update: {
@@ -758,6 +804,7 @@ export type Database = {
           quantity_stock?: number
           sku_variant?: string | null
           price_override?: number | null
+          edition_id?: string | null
           created_at?: string
         }
         Relationships: [
@@ -767,6 +814,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customised_products_edition_fk"
+            columns: ["product_id", "edition_id"]
+            isOneToOne: false
+            referencedRelation: "product_editions"
+            referencedColumns: ["product_id", "id"]
           },
         ]
       }

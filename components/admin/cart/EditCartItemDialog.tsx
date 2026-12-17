@@ -1,5 +1,6 @@
 'use client'
 
+import { formatVariantLabel } from "@/lib/products/variant-label"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -21,6 +22,7 @@ export type CartItem = {
   color?: string
   size?: string
   material?: string
+  edition?: string
   price?: number
 }
 
@@ -111,11 +113,7 @@ export function EditCartItemDialog({ cartItem, showText = false }: EditCartItemD
   }
 
   // Format variant display
-  const variantDisplay = cartItem.color && cartItem.size && cartItem.material
-    ? `${cartItem.color} / ${cartItem.size} / ${cartItem.material}`
-    : cartItem.color || cartItem.size || cartItem.material
-    ? [cartItem.color, cartItem.size, cartItem.material].filter(Boolean).join(" / ")
-    : "Standard"
+  const variantDisplay = formatVariantLabel(cartItem) || "Standard"
 
   return (
     <>

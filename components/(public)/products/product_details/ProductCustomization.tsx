@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { ShoppingCart, Heart } from 'lucide-react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
 import { getColorSwatch } from '@/lib/constants/color-palette'
 import { getColorDisplayName, isLightColor } from '@/lib/colors/color-match'
 import { useProductVariant } from './ProductVariantProvider'
@@ -15,11 +15,16 @@ import { useAuth } from '@/providers/AuthProvider'
 import { ROLES } from '@/lib/constants/roles'
 import { ROUTES } from '@/lib/constants/routes'
 import Link from '@/components/ui/link'
-import type { ProductVariant } from '@/types/product'
+import { resolveEditionPrice } from '@/lib/pricing/variant-price'
+import type { ProductEdition, ProductVariant } from '@/types/product'
 
 interface ProductCustomizationProps {
   productId: string
   variants: ProductVariant[]
+  /** Editions (e.g. Original / Copy A); empty for products without editions. */
+  editions?: ProductEdition[]
+  /** Product base price, shown for editions without their own price. */
+  basePrice?: number
 }
 
 /**
@@ -28,6 +33,8 @@ interface ProductCustomizationProps {
  * Maps to: customised_products table
  * 
  * Features:
+ * - Edition selection (when the product has editions); options below are
+ *   limited to the selected edition's variants
  * - Color palette selection (visual swatches)
  * - Size selection
  * - Material selection
@@ -37,10 +44,26 @@ interface ProductCustomizationProps {
  */
 export function ProductCustomization({
   productId,
-  variants,
+  variants: allVariants,
+  editions = [],
+  basePrice = 0,
 }: ProductCustomizationProps) {
-  const { setSelectedVariantId, setSelectedColor: setContextSelectedColor } =
-    useProductVariant()
+  const {
+    setSelectedVariantId,
+    setSelectedColor: setContextSelectedColor,
+    selectedEditionId,
+    setSelectedEditionId,
+  } = useProductVariant()
+  const hasEditions = editions.length > 0
+  const selectedEdition = hasEditions
+    ? editions.find((edition) => edition.id === selectedEditionId) ?? null
+    : null
+  // Only the selected edition's variants can be chosen.
+  const variants = useMemo(() => {
+    if (!hasEditions) return allVariants
+    if (!selectedEdition) return []
+    return allVariants.filter((v) => v.edition_id === selectedEdition.id)
+  }, [allVariants, hasEditions, selectedEdition])
   const { role } = useAuth()
   const isAdmin = role === ROLES.ADMIN
   const [selectedColor, setSelectedColor] = useState<string | null>(null)
@@ -51,6 +74,7 @@ export function ProductCustomization({
   const [showColorAlert, setShowColorAlert] = useState(false)
   const [showSizeAlert, setShowSizeAlert] = useState(false)
   const [showMaterialAlert, setShowMaterialAlert] = useState(false)
+  const [showEditionAlert, setShowEditionAlert] = useState(false)
   // Ref to prevent double-click - faster than state updates
   const isProcessingRef = useRef(false)
 
@@ -69,6 +93,7 @@ export function ProductCustomization({
 
   const requiredOptionsLabel = useMemo(() => {
     const parts: string[] = []
+    if (hasEditions && !selectedEdition) parts.push('edition')
     if (colors.length > 0) parts.push('color')
     if (sizes.length > 0) parts.push('size')
     if (materials.length > 0) parts.push('material')
@@ -76,7 +101,7 @@ export function ProductCustomization({
     if (parts.length === 1) return parts[0]
     if (parts.length === 2) return `${parts[0]} and ${parts[1]}`
     return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`
-  }, [colors.length, sizes.length, materials.length])
+  }, [colors.length, sizes.length, materials.length, hasEditions, selectedEdition])
 
   // Find matching variant based on selections
   // Require each axis only when that axis has values on variants
@@ -109,6 +134,34 @@ export function ProductCustomization({
         (materials.length === 0 || !selectedMaterial || v.material === selectedMaterial || type === 'material')
       return matchesType && matchesOtherSelections && v.quantity_stock > 0
     })
+  }
+
+  // Stock per edition (an edition with no variants cannot be bought).
+  const editionStock = useMemo(() => {
+    const stock = new Map<string, { variants: number; inStock: boolean }>()
+    for (const variant of allVariants) {
+      if (!variant.edition_id) continue
+      const current = stock.get(variant.edition_id) ?? { variants: 0, inStock: false }
+      current.variants += 1
+      current.inStock = current.inStock || variant.quantity_stock > 0
+      stock.set(variant.edition_id, current)
+    }
+    return stock
+  }, [allVariants])
+
+  // Switching edition starts the option selection again (options differ).
+  const handleEditionChange = (editionId: string) => {
+    if (selectedEditionId === editionId) return
+    setSelectedEditionId(editionId)
+    setSelectedColor(null)
+    setContextSelectedColor(null)
+    setSelectedSize(null)
+    setSelectedMaterial(null)
+    setQuantity(1)
+    setShowEditionAlert(false)
+    setShowColorAlert(false)
+    setShowSizeAlert(false)
+    setShowMaterialAlert(false)
   }
 
   // Allow users to change color - clicking a different color will update selection
@@ -158,11 +211,12 @@ export function ProductCustomization({
 
   // Check if all required selections are made
   const hasRequiredSelections = useMemo(() => {
+    if (hasEditions && !selectedEdition) return false
     const hasColor = colors.length === 0 || selectedColor !== null
     const hasSize = sizes.length === 0 || selectedSize !== null
     const hasMaterial = materials.length === 0 || selectedMaterial !== null
     return hasColor && hasSize && hasMaterial
-  }, [colors.length, sizes.length, materials.length, selectedColor, selectedSize, selectedMaterial])
+  }, [hasEditions, selectedEdition, colors.length, sizes.length, materials.length, selectedColor, selectedSize, selectedMaterial])
 
   const isAvailable = hasRequiredSelections && selectedVariant && selectedVariant.quantity_stock > 0
   const maxQuantity = selectedVariant?.quantity_stock || 0
@@ -175,6 +229,9 @@ export function ProductCustomization({
 
     // Check for required selections and show awareness messages
     if (!hasRequiredSelections) {
+      if (hasEditions && !selectedEdition) {
+        setShowEditionAlert(true)
+      }
       if (colors.length > 0 && !selectedColor) {
         setShowColorAlert(true)
       }
@@ -364,6 +421,58 @@ export function ProductCustomization({
 
   return (
     <div className="space-y-6">
+      {/* Edition Selection (e.g. Original / Copy A) */}
+      {hasEditions && (
+        <div className="space-y-3">
+          <Label className="text-base font-semibold">Edition</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Edition">
+            {editions.map((edition) => {
+              const stock = editionStock.get(edition.id)
+              const isPurchasable = Boolean(stock && stock.variants > 0)
+              const isSelected = selectedEdition?.id === edition.id
+              return (
+                <button
+                  key={edition.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => handleEditionChange(edition.id)}
+                  disabled={!isPurchasable}
+                  data-testid="edition-option"
+                  className={cn(
+                    "rounded-lg border-2 p-3 text-left transition-all",
+                    isSelected
+                      ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                      : "border-border hover:border-primary/50",
+                    !isPurchasable && "opacity-50 cursor-not-allowed",
+                  )}
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{edition.name}</span>
+                    <span className="text-sm font-bold text-primary">
+                      {formatPrice(resolveEditionPrice(edition.price, basePrice))}
+                    </span>
+                  </span>
+                  {!isPurchasable ? (
+                    <span className="mt-1 block text-xs text-muted-foreground">Unavailable</span>
+                  ) : !stock?.inStock ? (
+                    <span className="mt-1 block text-xs text-muted-foreground">Out of stock</span>
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+          {selectedEdition?.description && (
+            <p className="text-sm text-muted-foreground whitespace-pre-line" data-testid="edition-description">
+              {selectedEdition.description}
+            </p>
+          )}
+          {showEditionAlert && (
+            <p className="text-sm text-destructive font-medium">Please select an edition</p>
+          )}
+        </div>
+      )}
+
       {/* Color Palette Selection */}
       {colors.length > 0 && (
         <div className="space-y-3">

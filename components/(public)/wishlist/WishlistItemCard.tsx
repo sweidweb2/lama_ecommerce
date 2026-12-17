@@ -14,6 +14,8 @@ export type WishlistItemVariant = {
   color: string | null
   size: string | null
   material: string | null
+  /** Edition name; null when the product has no editions. */
+  edition?: string | null
 }
 
 interface WishlistItemCardProps {
@@ -24,7 +26,7 @@ interface WishlistItemCardProps {
 }
 
 function formatVariantLine(variant: WishlistItemVariant): string | null {
-  const parts = [variant.color, variant.size, variant.material].filter(
+  const parts = [variant.edition, variant.color, variant.size, variant.material].filter(
     (v): v is string => Boolean(v && v.trim()),
   )
   if (parts.length === 0) return null
