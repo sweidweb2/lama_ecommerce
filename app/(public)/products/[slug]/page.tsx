@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getCurrentAuthUserFromComponent } from '@/repositories/auth.repository'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
+import { getProductEditionsService } from '@/services/product_edition.service'
 import { getProductBySlugService, getRelatedProductsService } from '@/services/product.service'
 import { canUserReviewProductService, getProductReviewsService } from '@/services/review.service'
 import { getProductQuestionsService } from '@/services/product_question.service'
@@ -18,7 +19,23 @@ import { ProductQA } from '@/components/(public)/products/product_details/Produc
 import { ProductRelated } from '@/components/(public)/products/product_details/ProductRelated'
 import { ProductMetadata } from '@/components/(public)/products/product_details/ProductMetadata'
 import { ProductViewTracker } from '@/components/(public)/products/product_details/ProductViewTracker'
-import type { ProductVariant } from '@/types/product'
+import type { ProductEdition, ProductVariant } from '@/types/product'
+
+/** First edition that can be bought (in stock, else with variants, else first). */
+function pickInitialEdition(
+  editions: ProductEdition[],
+  variants: ProductVariant[],
+): string | null {
+  if (editions.length === 0) return null
+  const inStock = editions.find((edition) =>
+    variants.some((v) => v.edition_id === edition.id && v.quantity_stock > 0),
+  )
+  if (inStock) return inStock.id
+  const withVariants = editions.find((edition) =>
+    variants.some((v) => v.edition_id === edition.id),
+  )
+  return (withVariants ?? editions[0]).id
+}
 
 interface ProductPageProps {
   params: Promise<{
@@ -38,7 +55,7 @@ interface ProductPageProps {
  * Component Organization:
  * - ProductMediaGallery: Maps to product_images table
  * - ProductCoreInfo: Maps to products table (name, description, category, brand)
- * - ProductPricing: Maps to products.price and customised_products.price_override
+ * - ProductPricing: Maps to products.price, product_editions.price and customised_products.price_override
  * - ProductCustomization: Variant selection, stock, ATC / wishlist
  * - ProductReviews: Maps to reviews table (summary)
  * - ProductComments: Review list + write form
@@ -70,10 +87,11 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   }
 
   // Parallelize remaining PDP data so loading.tsx covers the full wait
-  const [user, realVariants, relatedProducts, reviews, questions, canReview] =
+  const [user, realVariants, editions, relatedProducts, reviews, questions, canReview] =
     await Promise.all([
       getCurrentAuthUserFromComponent(),
       getProductVariantsByProductIdService(product.id),
+      getProductEditionsService(product.id),
       getRelatedProductsService(
         {
           id: product.id,
@@ -98,6 +116,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   const variants: ProductVariant[] = realVariants.map((variant) => ({
     id: variant.id,
     product_id: variant.product_id,
+    edition_id: variant.edition_id ?? null,
     color: variant.color,
     size: variant.size,
     material: variant.material,
@@ -106,6 +125,8 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
     price_override: variant.price_override,
     created_at: variant.created_at,
   }))
+
+  const initialEditionId = pickInitialEdition(editions, variants)
 
   return (
     <div className="min-h-screen bg-background">
@@ -123,7 +144,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 lg:pb-16">
-        <ProductVariantProvider>
+        <ProductVariantProvider initialEditionId={initialEditionId}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 xl:gap-16">
             {/* Left Column: Media Gallery */}
             <div className="lg:sticky lg:top-24 lg:self-start">
@@ -152,6 +173,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
               <ProductPricing
                 basePrice={product.price}
                 variants={variants}
+                editions={editions}
               />
 
               {/* Product Customization (Color, Size, Quantity, Add to Cart) */}
@@ -159,6 +181,8 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
                 <ProductCustomization
                   productId={product.id}
                   variants={variants}
+                  editions={editions}
+                  basePrice={product.price}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">

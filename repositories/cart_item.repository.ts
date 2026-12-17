@@ -1,3 +1,4 @@
+import { resolveVariantUnitPrice } from "@/lib/pricing/variant-price";
 import {
   createSupabaseServerActionClient,
   createSupabaseServerComponentClient,
@@ -213,12 +214,14 @@ export interface CartItemWithProduct {
   quantity: number;
   created_at: string;
   product: ProductWithRelations;
-  /** Unit price charged at checkout: COALESCE(price_override, products.price). */
+  /** Unit price charged at checkout: price_override -> edition price -> products.price. */
   unitPrice: number;
   stock: number; // Available stock for the customized product variant
   color?: string | null;
   size?: string | null;
   material?: string | null;
+  /** Edition name (e.g. "Original"); null when the product has no editions. */
+  edition?: string | null;
 }
 
 /** Nested select shape used when loading cart items with product details. */
@@ -236,6 +239,7 @@ interface CartItemProductJoinRow {
     material: string | null;
     quantity_stock: number;
     price_override: number | string | null;
+    edition?: { id: string; name: string; price: number | string | null } | null;
     products: {
       id: string;
       name: string;
@@ -263,17 +267,15 @@ interface CartItemProductJoinRow {
 }
 
 /**
- * Checkout unit price: COALESCE(price_override, base products.price).
+ * Checkout unit price: price_override -> edition price -> base products.price.
  * Matches process_checkout RPC pricing.
  */
 export function resolveCartUnitPrice(
   priceOverride: number | string | null | undefined,
   basePrice: number | string,
+  editionPrice?: number | string | null,
 ): number {
-  if (priceOverride !== null && priceOverride !== undefined && priceOverride !== "") {
-    return parseFloat(String(priceOverride));
-  }
-  return parseFloat(String(basePrice));
+  return resolveVariantUnitPrice({ priceOverride, editionPrice, basePrice });
 }
 
 function transformCartItemProductJoin(
@@ -288,6 +290,7 @@ function transformCartItemProductJoin(
   const unitPrice = resolveCartUnitPrice(
     item.customised_products?.price_override,
     basePrice,
+    item.customised_products?.edition?.price,
   );
 
   const product: ProductWithRelations = {
@@ -327,6 +330,7 @@ function transformCartItemProductJoin(
     color: item.customised_products?.color || null,
     size: item.customised_products?.size || null,
     material: item.customised_products?.material || null,
+    edition: item.customised_products?.edition?.name || null,
   };
 }
 
@@ -345,6 +349,11 @@ const CART_ITEM_WITH_PRODUCT_SELECT = `
     material,
     quantity_stock,
     price_override,
+    edition:product_editions!customised_products_edition_fk (
+      id,
+      name,
+      price
+    ),
     products (
       id,
       name,

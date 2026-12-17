@@ -5,6 +5,11 @@ import { z } from "zod";
 
 export const updateProductVariantSchema = z.object({
   product_id: z.string().uuid("Product ID must be a valid UUID").optional(),
+  edition_id: z
+    .string()
+    .uuid("Edition ID must be a valid UUID")
+    .nullable()
+    .optional(),
   color: z
     .string()
     .max(30, "Color must be at most 30 characters")

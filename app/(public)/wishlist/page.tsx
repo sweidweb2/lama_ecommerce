@@ -24,6 +24,7 @@ interface WishlistPageItem {
         color: string | null
         size: string | null
         material: string | null
+        edition?: string | null
     }
     product: ProductWithRelations | null
     isUnavailable: boolean

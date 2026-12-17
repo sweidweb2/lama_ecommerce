@@ -39,8 +39,11 @@ type AdminProductRow = AdminProduct & {
   encryptedId?: string
   hasLowStock?: boolean
   hasOutOfStock?: boolean
-  variants?: ProductVariant[]
+  variants?: AdminVariantRow[]
 }
+
+/** Variant row with its edition name (admin products tree). */
+type AdminVariantRow = ProductVariant & { edition_name?: string | null }
 
 interface ProductsTableProps {
   products: AdminProductRow[]
@@ -53,8 +56,8 @@ interface ProductsTableProps {
   onNavigate?: (href: string) => void
 }
 
-function variantLabel(variant: ProductVariant): string {
-  const parts = [variant.color, variant.size, variant.material].filter(Boolean)
+function variantLabel(variant: AdminVariantRow): string {
+  const parts = [variant.edition_name, variant.color, variant.size, variant.material].filter(Boolean)
   return parts.length > 0 ? parts.join(" · ") : "Variant"
 }
 

@@ -30,6 +30,7 @@ function resolvePreferredIndex(
   selectedVariantId: string | null | undefined,
   selectedColor: string | null | undefined,
   variantById: Map<string, ProductVariant>,
+  selectedEditionId: string | null | undefined = null,
 ): number {
   if (sortedImages.length === 0) return 0
 
@@ -41,11 +42,28 @@ function resolvePreferredIndex(
     )
   }
 
+  // Same color in the selected edition first, then the same color anywhere.
+  if (nextIndex < 0 && selectedColor && selectedEditionId) {
+    nextIndex = sortedImages.findIndex((img) => {
+      if (!img.customised_product_id) return false
+      const linked = variantById.get(img.customised_product_id)
+      return linked?.color === selectedColor && linked?.edition_id === selectedEditionId
+    })
+  }
+
   if (nextIndex < 0 && selectedColor) {
     nextIndex = sortedImages.findIndex((img) => {
       if (!img.customised_product_id) return false
       const linked = variantById.get(img.customised_product_id)
       return linked?.color === selectedColor
+    })
+  }
+
+  // An edition picked before any color: show one of its photos.
+  if (nextIndex < 0 && selectedEditionId && !selectedColor) {
+    nextIndex = sortedImages.findIndex((img) => {
+      if (!img.customised_product_id) return false
+      return variantById.get(img.customised_product_id)?.edition_id === selectedEditionId
     })
   }
 
@@ -67,7 +85,7 @@ export function ProductMediaGallery({
   isFeatured,
   isTrending,
 }: ProductMediaGalleryProps) {
-  const { selectedVariantId, selectedColor } = useProductVariant()
+  const { selectedVariantId, selectedColor, selectedEditionId } = useProductVariant()
   const [manualIndex, setManualIndex] = useState<number | null>(null)
   const [viewerOpen, setViewerOpen] = useState(false)
 
@@ -85,7 +103,7 @@ export function ProductMediaGallery({
     return new Map(variants.map((v) => [v.id, v]))
   }, [variants])
 
-  const selectionKey = `${selectedVariantId ?? ''}\0${selectedColor ?? ''}`
+  const selectionKey = `${selectedEditionId ?? ''}\0${selectedVariantId ?? ''}\0${selectedColor ?? ''}`
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey)
 
   // Clear manual thumbnail picks when variant/color selection changes (derived state).
@@ -101,8 +119,9 @@ export function ProductMediaGallery({
         selectedVariantId,
         selectedColor,
         variantById,
+        selectedEditionId,
       ),
-    [sortedImages, selectedVariantId, selectedColor, variantById],
+    [sortedImages, selectedVariantId, selectedColor, variantById, selectedEditionId],
   )
 
   const imageCount = sortedImages.length

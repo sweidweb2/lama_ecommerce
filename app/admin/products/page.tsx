@@ -12,6 +12,7 @@ import {
   getAdminProductStockFlagsService,
 } from "@/services/product.service";
 import { getProductVariantsByProductIdsService } from "@/services/product_variant.service";
+import { getProductEditionsByProductIdsService } from "@/services/product_edition.service";
 import { getBrandsService } from "@/services/brand.service";
 import { getAdminCategoriesService } from "@/services/category.service";
 import { encryptOrderId } from "@/lib/utils/encryption";
@@ -52,14 +53,25 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     pageResult.products.map((p) => p.id),
   );
 
-  const variantsByProductId = new Map<string, ProductVariant[]>();
+  const variantsByProductId = new Map<
+    string,
+    Array<ProductVariant & { edition_name?: string | null }>
+  >();
   if (pageResult.products.length > 0) {
-    const variants = await getProductVariantsByProductIdsService(
-      pageResult.products.map((p) => p.id),
-    );
+    const productIds = pageResult.products.map((p) => p.id);
+    const [variants, editions] = await Promise.all([
+      getProductVariantsByProductIdsService(productIds),
+      getProductEditionsByProductIdsService(productIds),
+    ]);
+    const editionNameById = new Map(editions.map((e) => [e.id, e.name]));
     for (const variant of variants) {
       const list = variantsByProductId.get(variant.product_id) ?? [];
-      list.push(variant);
+      list.push({
+        ...variant,
+        edition_name: variant.edition_id
+          ? editionNameById.get(variant.edition_id) ?? null
+          : null,
+      });
       variantsByProductId.set(variant.product_id, list);
     }
   }

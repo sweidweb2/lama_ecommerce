@@ -7,6 +7,7 @@ import type { ProductVariant } from "@/types/product";
 
 export interface CreateProductVariantInput {
   product_id: string;
+  edition_id?: string | null;
   color?: string | null;
   size?: string | null;
   material?: string | null;
@@ -17,6 +18,7 @@ export interface CreateProductVariantInput {
 
 export interface UpdateProductVariantInput {
   product_id?: string;
+  edition_id?: string | null;
   color?: string | null;
   size?: string | null;
   material?: string | null;
@@ -25,12 +27,37 @@ export interface UpdateProductVariantInput {
   price_override?: number | null;
 }
 
+const DUPLICATE_VARIANT_MESSAGE =
+  "A variant with this edition, color, size, and material already exists for this product.";
+
+/**
+ * Friendly message for edition rules enforced by the database
+ * (EDITION_REQUIRED trigger, composite edition FK). Null when unrelated.
+ */
+function editionRuleMessage(error: {
+  code?: string;
+  message?: string;
+  details?: string;
+}): string | null {
+  const haystack = `${error.message ?? ""} ${error.details ?? ""}`;
+  if (haystack.includes("EDITION_REQUIRED")) {
+    return "This product has editions. Choose an edition for the variant.";
+  }
+  if (haystack.includes("customised_products_edition_fk")) {
+    return "The selected edition does not belong to this product.";
+  }
+  return null;
+}
+
 function uniqueViolationMessage(error: {
   code?: string;
   message?: string;
   details?: string;
 }): string {
   const haystack = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  if (haystack.includes("product_edition_attrs")) {
+    return DUPLICATE_VARIANT_MESSAGE;
+  }
   if (
     haystack.includes("sku_variant") ||
     haystack.includes("customised_products_sku_variant")
@@ -61,6 +88,7 @@ export async function createProductVariant(
       .insert([
         {
           product_id: input.product_id,
+          edition_id: input.edition_id ?? null,
           color: input.color ?? null,
           size: input.size ?? null,
           material: input.material ?? null,
@@ -76,6 +104,8 @@ export async function createProductVariant(
       if (error.code === "23505") {
         throw new Error(uniqueViolationMessage(error));
       }
+      const editionMessage = editionRuleMessage(error);
+      if (editionMessage) throw new Error(editionMessage);
       console.error("Error creating product variant:", error);
       throw new Error(error.message || "Failed to create product variant.");
     }
@@ -85,7 +115,9 @@ export async function createProductVariant(
     if (
       error instanceof Error &&
       (error.message.startsWith("SKU variant") ||
-        error.message.startsWith("A variant with this color") ||
+        error.message.startsWith("A variant with this") ||
+        error.message.startsWith("This product has editions") ||
+        error.message.startsWith("The selected edition") ||
         error.message.startsWith("Failed to create"))
     ) {
       throw error;
@@ -95,6 +127,45 @@ export async function createProductVariant(
       ? error
       : new Error("Failed to create product variant.");
   }
+}
+
+/**
+ * Create several variants in one insert (one row per edition). A single
+ * statement, so either every row is created or none is.
+ */
+export async function createProductVariants(
+  inputs: CreateProductVariantInput[],
+): Promise<ProductVariant[]> {
+  if (inputs.length === 0) return [];
+
+  const supabase = await createSupabaseServerActionClient();
+  const rows = inputs.map((input) => ({
+    product_id: input.product_id,
+    edition_id: input.edition_id ?? null,
+    color: input.color ?? null,
+    size: input.size ?? null,
+    material: input.material ?? null,
+    quantity_stock: input.quantity_stock ?? 0,
+    sku_variant: input.sku_variant ?? null,
+    price_override: input.price_override ?? null,
+  }));
+
+  const { data, error } = await supabase
+    .from("customised_products")
+    .insert(rows as never)
+    .select("*");
+
+  if (error) {
+    if (error.code === "23505") {
+      throw new Error(uniqueViolationMessage(error));
+    }
+    const editionMessage = editionRuleMessage(error);
+    if (editionMessage) throw new Error(editionMessage);
+    console.error("Error creating product variants:", error);
+    throw new Error(error.message || "Failed to create product variants.");
+  }
+
+  return (data ?? []) as ProductVariant[];
 }
 
 /**
@@ -174,6 +245,7 @@ export async function updateProductVariant(
 
     const updateData: Record<string, unknown> = {};
     if (input.product_id !== undefined) updateData.product_id = input.product_id;
+    if (input.edition_id !== undefined) updateData.edition_id = input.edition_id;
     if (input.color !== undefined) updateData.color = input.color;
     if (input.size !== undefined) updateData.size = input.size;
     if (input.material !== undefined) updateData.material = input.material;
@@ -200,6 +272,8 @@ export async function updateProductVariant(
       if (error.code === "23505") {
         throw new Error(uniqueViolationMessage(error));
       }
+      const editionMessage = editionRuleMessage(error);
+      if (editionMessage) throw new Error(editionMessage);
       console.error("Error updating product variant:", error);
       throw new Error(error.message || "Failed to update product variant.");
     }
@@ -209,7 +283,9 @@ export async function updateProductVariant(
     if (
       error instanceof Error &&
       (error.message.startsWith("SKU variant") ||
-        error.message.startsWith("A variant with this color") ||
+        error.message.startsWith("A variant with this") ||
+        error.message.startsWith("This product has editions") ||
+        error.message.startsWith("The selected edition") ||
         error.message.startsWith("No variant") ||
         error.message.startsWith("Failed to update"))
     ) {

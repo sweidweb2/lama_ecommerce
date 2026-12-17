@@ -22,8 +22,10 @@ interface CartItemProps {
   product: ProductWithRelations;
   quantity: number;
   stock: number;
-  /** Checkout-effective unit price (price_override ?? base). */
+  /** Checkout-effective unit price (price_override -> edition -> base). */
   unitPrice?: number;
+  /** Edition name (e.g. "Original"); omitted for products without editions. */
+  edition?: string | null;
 }
 
 export function CartItem({
@@ -32,6 +34,7 @@ export function CartItem({
   quantity: initialQuantity,
   stock,
   unitPrice,
+  edition,
 }: CartItemProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -179,6 +182,11 @@ export function CartItem({
             <p className="text-[10px] sm:text-[11px] text-muted-foreground uppercase tracking-wider font-bold mt-0.5">
               {product.category?.name || "Category"}
             </p>
+            {edition && (
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5" data-testid="cart-item-edition">
+                Edition: <span className="font-medium text-foreground">{edition}</span>
+              </p>
+            )}
           </div>
 
           {/* Stock Validation Error Message */}

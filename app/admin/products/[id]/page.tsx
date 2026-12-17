@@ -4,6 +4,7 @@ import { EditProductDialog, type AdminProduct } from '@/components/admin/product
 import { DeleteProductDialog } from '@/components/admin/product/delete_dialog'
 import { VariantsTable, type ProductVariant } from '@/components/admin/product/VariantsTable'
 import { CreateVariantForm } from '@/components/admin/product/CreateVariantForm'
+import { ProductEditionsManager } from '@/components/admin/product/ProductEditionsManager'
 import { AddImageForm } from '@/components/admin/product/AddImageForm'
 import { ChangePrimaryImageDialog } from '@/components/admin/product/ChangePrimaryImageDialog'
 import { ProductImageGallery } from '@/components/admin/product/ProductImageGallery'
@@ -17,6 +18,7 @@ import { getAdminProductByIdService } from '@/services/product.service'
 import { getBrandsService } from '@/services/brand.service'
 import { getAdminCategoriesService } from '@/services/category.service'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
+import { getProductEditionsService } from '@/services/product_edition.service'
 import { getProductStatsService } from '@/services/product_view.service'
 import { notFound } from 'next/navigation'
 import type { ProductWithRelations } from '@/types/product'
@@ -74,13 +76,28 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
   const category = product.category
   const brand = product.brand
 
-  // Fetch real variants for this product
-  const realVariants = await getProductVariantsByProductIdService(product.id)
+  // Fetch real variants and editions for this product
+  const [realVariants, editions] = await Promise.all([
+    getProductVariantsByProductIdService(product.id),
+    getProductEditionsService(product.id),
+  ])
+
+  const variantCountByEdition: Record<string, number> = {}
+  let variantsWithoutEdition = 0
+  for (const variant of realVariants) {
+    if (variant.edition_id) {
+      variantCountByEdition[variant.edition_id] =
+        (variantCountByEdition[variant.edition_id] ?? 0) + 1
+    } else {
+      variantsWithoutEdition += 1
+    }
+  }
 
   // Convert ProductVariant from types to the format expected by VariantsTable
   const variants: ProductVariant[] = realVariants.map((variant) => ({
     id: variant.id,
     product_id: variant.product_id,
+    edition_id: variant.edition_id ?? null,
     color: variant.color,
     size: variant.size,
     material: variant.material,
@@ -195,13 +212,33 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               </CardContent>
             </Card>
 
+            {/* Editions (e.g. Original / Copy A) */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Editions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProductEditionsManager
+                  productId={product.id}
+                  productPrice={product.price}
+                  editions={editions}
+                  variantCountByEdition={variantCountByEdition}
+                  variantsWithoutEdition={variantsWithoutEdition}
+                />
+              </CardContent>
+            </Card>
+
             {/* Create Customized Product */}
             <Card>
               <CardHeader>
                 <CardTitle>Create Customized Product</CardTitle>
               </CardHeader>
               <CardContent>
-                <CreateVariantForm productId={product.id} productPrice={product.price} />
+                <CreateVariantForm
+                  productId={product.id}
+                  productPrice={product.price}
+                  editions={editions}
+                />
               </CardContent>
             </Card>
 
@@ -211,7 +248,11 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                 <CardTitle>Product Variants</CardTitle>
               </CardHeader>
               <CardContent>
-                <VariantsTable variants={variants} productPrice={product.price} />
+                <VariantsTable
+                  variants={variants}
+                  productPrice={product.price}
+                  editions={editions}
+                />
               </CardContent>
             </Card>
 

@@ -63,7 +63,7 @@ export default async function CartPage() {
 
   const { cart, items } = cartResult.data;
 
-  // Calculate subtotal (unitPrice = COALESCE(price_override, base price))
+  // Calculate subtotal (unitPrice = price_override -> edition price -> base price)
   const subtotal = items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
     0
@@ -105,6 +105,7 @@ export default async function CartPage() {
                   quantity={item.quantity}
                   stock={item.stock}
                   unitPrice={item.unitPrice}
+                  edition={item.edition}
                 />
               ))}
             </div>

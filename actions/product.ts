@@ -25,6 +25,7 @@ import {
 import { addProductImageSchema } from "@/lib/validators/product_image/create";
 import {
   createProductVariantService,
+  createProductVariantForEditionsService,
   updateProductVariantService,
   deleteProductVariantService,
   getProductVariantsByProductIdService,
@@ -418,13 +419,29 @@ export async function createProductVariantAction(
       return { success: false, error: first };
     }
 
-    const created = await createProductVariantService(parsed.data);
+    // One variant row per selected edition (none for products without editions).
+    const editionIds = formData
+      .getAll("edition_ids")
+      .map((value) => value.toString().trim())
+      .filter(Boolean);
+    const invalidEditionId = editionIds.find((id) => !idSchema.safeParse(id).success);
+    if (invalidEditionId) {
+      return { success: false, error: "Invalid edition" };
+    }
+
+    const createdRows = await createProductVariantForEditionsService(
+      parsed.data,
+      editionIds,
+    );
+    const created = createdRows[0];
     if (!created) {
       return { success: false, error: "Failed to create product variant" };
     }
 
     const imageFile = formData.get("image");
     if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+      // The image is linked to the first created row; the storefront gallery
+      // falls back to it for the same color in the other editions.
       const uploaded = await uploadAndAddProductImageService(
         created.product_id,
         imageFile,
@@ -483,9 +500,11 @@ export async function updateProductVariantAction(
 
     const hasQuantityStock = formData.has("quantity_stock");
     const hasPriceOverride = formData.has("price_override");
+    const hasEditionId = formData.has("edition_id");
 
     const updateData: {
       product_id?: string;
+      edition_id?: string | null;
       color: string | null;
       size: string | null;
       material: string | null;
@@ -508,6 +527,10 @@ export async function updateProductVariantAction(
     if (hasPriceOverride) {
       const priceRaw = raw.price_override?.trim() ?? "";
       updateData.price_override = priceRaw === "" ? null : Number(priceRaw);
+    }
+
+    if (hasEditionId) {
+      updateData.edition_id = formString(formData, "edition_id");
     }
 
     const parsed = updateProductVariantSchema.safeParse(updateData);

@@ -1,5 +1,6 @@
 'use client'
 
+import { formatVariantLabel } from "@/lib/products/variant-label"
 import { useState, useMemo } from "react"
 import {
   Table,
@@ -67,9 +68,7 @@ export function CartItemsTable({ cartId, items, isDeleted = false }: CartItemsTa
         productName.toLowerCase().includes(productNameFilter.toLowerCase())
 
       // Variant filter (color, size, material)
-      const variantText = item.color && item.size && item.material
-        ? `${item.color} / ${item.size} / ${item.material}`
-        : [item.color, item.size, item.material].filter(Boolean).join(" / ") || "—"
+      const variantText = formatVariantLabel(item) || "—"
       const matchesVariant = !variantFilter || 
         variantText.toLowerCase().includes(variantFilter.toLowerCase())
 
@@ -303,12 +302,8 @@ export function CartItemsTable({ cartId, items, isDeleted = false }: CartItemsTa
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground max-w-[200px]">
-                      <div className="truncate" title={item.color && item.size && item.material
-                        ? `${item.color} / ${item.size} / ${item.material}`
-                        : "—"}>
-                        {item.color && item.size && item.material
-                          ? `${item.color} / ${item.size} / ${item.material}`
-                          : "—"}
+                      <div className="truncate" title={formatVariantLabel(item) || "—"}>
+                        {formatVariantLabel(item) || "—"}
                       </div>
                     </TableCell>
                     <TableCell>{formatPrice(item.price || 0)}</TableCell>

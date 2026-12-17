@@ -14,11 +14,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { cn } from "@/lib/utils"
+import { cn, formatPrice } from "@/lib/utils"
 import { toast } from "sonner"
 import { getAdminProductsAction, getProductVariantsAction } from "@/actions/product"
 import { addItemToCartByIdAction } from "@/actions/cart"
-import type { ProductWithRelations, ProductVariant } from "@/types/product"
+import { getProductEditionsAction } from "@/actions/product_edition"
+import { resolveEditionPrice } from "@/lib/pricing/variant-price"
+import type { ProductEdition, ProductWithRelations, ProductVariant } from "@/types/product"
 
 interface AddCartItemDialogProps {
   cartId: string
@@ -63,8 +65,25 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
   
   // Data state
   const [products, setProducts] = useState<ProductWithRelations[]>([])
-  const [variants, setVariants] = useState<ProductVariant[]>([])
+  const [allVariants, setVariants] = useState<ProductVariant[]>([])
+  const [editions, setEditions] = useState<ProductEdition[]>([])
+  const [selectedEditionId, setSelectedEditionId] = useState<string>("")
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
+
+  // With editions, only the selected edition's variants can be picked.
+  const variants = useMemo(() => {
+    if (editions.length === 0) return allVariants
+    if (!selectedEditionId) return []
+    return allVariants.filter((v) => v.edition_id === selectedEditionId)
+  }, [allVariants, editions.length, selectedEditionId])
+
+  const handleEditionChange = (editionId: string) => {
+    setSelectedEditionId(editionId)
+    setSelectedColor(null)
+    setSelectedSize(null)
+    setSelectedMaterial(null)
+    setQuantity(1)
+  }
 
   // Fetch products when dialog opens
   useEffect(() => {
@@ -79,6 +98,8 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
       fetchVariants(selectedProductId)
     } else {
       setVariants([])
+      setEditions([])
+      setSelectedEditionId("")
       setSelectedColor(null)
       setSelectedSize(null)
       setSelectedMaterial(null)
@@ -99,11 +120,21 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
 
   const fetchVariants = async (productId: string) => {
     try {
-      const data = await getProductVariantsAction(productId)
+      const [data, productEditions] = await Promise.all([
+        getProductVariantsAction(productId),
+        getProductEditionsAction(productId),
+      ])
       setVariants(data)
+      setEditions(productEditions)
+      setSelectedEditionId(productEditions.length === 1 ? productEditions[0].id : "")
+      setSelectedColor(null)
+      setSelectedSize(null)
+      setSelectedMaterial(null)
     } catch (error) {
       console.error("Error fetching variants:", error)
       setVariants([])
+      setEditions([])
+      setSelectedEditionId("")
     }
   }
 
@@ -146,6 +177,13 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
     if (!selectedProductId) {
       toast.error("Error", {
         description: "Please select a product",
+      })
+      return
+    }
+
+    if (editions.length > 0 && !selectedEditionId) {
+      toast.error("Error", {
+        description: "Please select an edition",
       })
       return
     }
@@ -263,6 +301,33 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Edition Selection - products sold in several editions */}
+            {selectedProductId && editions.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="edition">
+                  Edition <span className="text-destructive">*</span>
+                </Label>
+                <Select value={selectedEditionId} onValueChange={handleEditionChange}>
+                  <SelectTrigger id="edition">
+                    <SelectValue placeholder="Select an edition" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {editions.map((edition) => {
+                      const product = products.find((p) => p.id === selectedProductId)
+                      return (
+                        <SelectItem key={edition.id} value={edition.id}>
+                          {edition.name}
+                          {product
+                            ? ` · ${formatPrice(resolveEditionPrice(edition.price, product.price))}`
+                            : ""}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Variant Selection - Only show if product is selected and has variants */}
             {selectedProductId && variants.length > 0 && (

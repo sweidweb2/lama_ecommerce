@@ -60,7 +60,7 @@ export default async function CartDetailsPage({
     ? await getProfileByUserId(cart.user_id)
     : null;
 
-  // Calculate subtotal (unitPrice = COALESCE(price_override, base price))
+  // Calculate subtotal (unitPrice = price_override -> edition price -> base price)
   const subtotal = items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
     0
@@ -77,6 +77,7 @@ export default async function CartDetailsPage({
     color: item.color || undefined,
     size: item.size || undefined,
     material: item.material || undefined,
+    edition: item.edition || undefined,
     price: item.unitPrice,
   }));
 

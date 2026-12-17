@@ -22,10 +22,13 @@ import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import { EditVariantDialog } from "./EditVariantDialog"
 import { DeleteVariantDialog } from "./DeleteVariantDialog"
+import { resolveVariantUnitPrice } from "@/lib/pricing/variant-price"
+import type { ProductEdition } from "@/types/product"
 
 export interface ProductVariant {
   id: string
   product_id: string
+  edition_id?: string | null
   color: string | null
   size: string | null
   material: string | null
@@ -38,12 +41,19 @@ export interface ProductVariant {
 interface VariantsTableProps {
   variants: ProductVariant[]
   productPrice: number
+  editions?: ProductEdition[]
 }
 
 const VARIANTS_PER_PAGE = 10
 const MAX_PAGES = 10
 
-export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
+export function VariantsTable({ variants, productPrice, editions = [] }: VariantsTableProps) {
+  const hasEditions = editions.length > 0
+  const editionById = useMemo(
+    () => new Map(editions.map((edition) => [edition.id, edition])),
+    [editions],
+  )
+  const [editionFilter, setEditionFilter] = useState<string>("all")
   const [colorFilter, setColorFilter] = useState<string>("all")
   const [sizeFilter, setSizeFilter] = useState<string>("all")
   const [stockFilter, setStockFilter] = useState<string>("all")
@@ -63,14 +73,16 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
   // Filter variants (on full variants data)
   const filteredVariants = useMemo(() => {
     return variants.filter((variant) => {
+      const matchesEdition =
+        editionFilter === "all" || (variant.edition_id ?? "") === editionFilter
       const matchesColor = colorFilter === "all" || variant.color === colorFilter
       const matchesSize = sizeFilter === "all" || variant.size === sizeFilter
       const matchesStock = stockFilter === "all" || 
         (stockFilter === "in_stock" ? variant.quantity_stock > 0 : variant.quantity_stock === 0)
       
-      return matchesColor && matchesSize && matchesStock
+      return matchesEdition && matchesColor && matchesSize && matchesStock
     })
-  }, [variants, colorFilter, sizeFilter, stockFilter])
+  }, [variants, editionFilter, colorFilter, sizeFilter, stockFilter])
 
   // Calculate pagination
   const maxVariantsToShow = MAX_PAGES * VARIANTS_PER_PAGE
@@ -93,8 +105,14 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
     return limitedFilteredVariants.slice(startIndex, endIndex)
   }, [limitedFilteredVariants, currentPage])
 
-  const handleFilterChange = (value: string, type: "color" | "size" | "stock") => {
+  const handleFilterChange = (
+    value: string,
+    type: "edition" | "color" | "size" | "stock",
+  ) => {
     switch (type) {
+      case "edition":
+        setEditionFilter(value)
+        break
       case "color":
         setColorFilter(value)
         break
@@ -108,9 +126,14 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
     setCurrentPage(1)
   }
 
-  const hasActiveFilters = colorFilter !== "all" || sizeFilter !== "all" || stockFilter !== "all"
+  const hasActiveFilters =
+    editionFilter !== "all" ||
+    colorFilter !== "all" ||
+    sizeFilter !== "all" ||
+    stockFilter !== "all"
 
   const clearFilters = () => {
+    setEditionFilter("all")
     setColorFilter("all")
     setSizeFilter("all")
     setStockFilter("all")
@@ -135,6 +158,28 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="flex flex-wrap gap-4 items-center">
+          {hasEditions && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground whitespace-nowrap">Edition:</span>
+              <Select
+                value={editionFilter}
+                onValueChange={(value) => handleFilterChange(value, "edition")}
+              >
+                <SelectTrigger className="w-[150px]">
+                  <SelectValue placeholder="All Editions" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Editions</SelectItem>
+                  {editions.map((edition) => (
+                    <SelectItem key={edition.id} value={edition.id}>
+                      {edition.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground whitespace-nowrap">Color:</span>
             <Select
@@ -243,19 +288,20 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
+              {hasEditions && <TableHead>Edition</TableHead>}
               <TableHead>Color</TableHead>
               <TableHead>Size</TableHead>
               <TableHead>Material</TableHead>
               <TableHead>Stock</TableHead>
               <TableHead>SKU Variant</TableHead>
-              <TableHead>Price Override</TableHead>
+              <TableHead>Price</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {paginatedVariants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={hasEditions ? 8 : 7} className="text-center py-8 text-muted-foreground">
                   {filteredVariants.length === 0
                     ? "No variants found matching the selected filters."
                     : "No variants on this page."}
@@ -264,6 +310,11 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
             ) : (
               paginatedVariants.map((variant) => (
                 <TableRow key={variant.id}>
+                  {hasEditions && (
+                    <TableCell className="max-w-[160px] truncate font-medium">
+                      {(variant.edition_id && editionById.get(variant.edition_id)?.name) || "—"}
+                    </TableCell>
+                  )}
                   <TableCell>
                     {variant.color ? (
                       <div className="flex items-center gap-2 max-w-[200px]">
@@ -293,15 +344,33 @@ export function VariantsTable({ variants, productPrice }: VariantsTableProps) {
                     {variant.sku_variant || "—"}
                   </TableCell>
                   <TableCell>
-                    {variant.price_override ? (
-                      <span className="font-semibold">{formatPrice(variant.price_override)}</span>
+                    {variant.price_override !== null && variant.price_override !== undefined ? (
+                      <span className="font-semibold" title="Variant price override">
+                        {formatPrice(variant.price_override)}
+                      </span>
                     ) : (
-                      <span className="text-muted-foreground">{formatPrice(productPrice)}</span>
+                      <span
+                        className="text-muted-foreground"
+                        title={variant.edition_id ? "Edition price" : "Base product price"}
+                      >
+                        {formatPrice(
+                          resolveVariantUnitPrice({
+                            editionPrice: variant.edition_id
+                              ? editionById.get(variant.edition_id)?.price
+                              : null,
+                            basePrice: productPrice,
+                          }),
+                        )}
+                      </span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      <EditVariantDialog variant={variant} productPrice={productPrice} />
+                      <EditVariantDialog
+                        variant={variant}
+                        productPrice={productPrice}
+                        editions={editions}
+                      />
                       <DeleteVariantDialog variant={variant} />
                     </div>
                   </TableCell>

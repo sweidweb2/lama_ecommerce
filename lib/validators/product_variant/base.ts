@@ -4,6 +4,8 @@ import { z } from "zod";
 
 export const productVariantBaseSchema = z.object({
   product_id: z.string().uuid("Product ID must be a valid UUID"),
+  /** Required by the service when the product has editions. */
+  edition_id: z.string().uuid("Edition ID must be a valid UUID").nullable().optional(),
   color: z
     .string()
     .min(1, "Color is required")
