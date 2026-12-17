@@ -104,7 +104,9 @@ export function Navbar() {
       cancelled = true;
       window.removeEventListener("wishlist:updated", onWishlistUpdated);
     };
-  }, [pathname, user?.id]);
+    // Loads once per signed-in user (and for guests); later changes arrive via
+    // the "wishlist:updated" event, so page changes do not refetch the count.
+  }, [user?.id]);
 
   // Hide navbar on admin routes
   if (pathname?.startsWith("/admin")) {

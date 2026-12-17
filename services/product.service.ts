@@ -224,21 +224,14 @@ export async function getProducts(
     sizes,
   } = params;
 
-  let categoryId: string | null = null;
-  let brandId: string | null = null;
+  // Resolve both slugs at once (the category comes from a cached list).
+  const [categoryId, brandId] = await Promise.all([
+    categorySlug ? getCategoryIdBySlug(categorySlug) : Promise.resolve(null),
+    brandSlug ? getBrandIdBySlug(brandSlug) : Promise.resolve(null),
+  ]);
 
-  if (categorySlug) {
-    categoryId = await getCategoryIdBySlug(categorySlug);
-    if (!categoryId) {
-      return { data: [], count: 0 };
-    }
-  }
-
-  if (brandSlug) {
-    brandId = await getBrandIdBySlug(brandSlug);
-    if (!brandId) {
-      return { data: [], count: 0 };
-    }
+  if ((categorySlug && !categoryId) || (brandSlug && !brandId)) {
+    return { data: [], count: 0 };
   }
 
   const repoParams: GetProductsRepoParams = {

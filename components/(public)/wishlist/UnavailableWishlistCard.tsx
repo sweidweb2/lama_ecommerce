@@ -32,6 +32,7 @@ export function UnavailableWishlistCard({
         return;
       }
       setRemoved(true);
+      window.dispatchEvent(new Event("wishlist:updated"));
       toast.success("Removed from wishlist", {
         description: "Unavailable item removed.",
       });

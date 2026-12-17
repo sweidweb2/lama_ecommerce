@@ -1,5 +1,5 @@
-import { FullPageLoader } from "@/components/feedback/FullPageLoader";
+import { ProductsGridSkeleton } from "@/components/feedback/ProductsGridSkeleton";
 
 export default function ProductsLoading() {
-  return <FullPageLoader />;
+  return <ProductsGridSkeleton />;
 }

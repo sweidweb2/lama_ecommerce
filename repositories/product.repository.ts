@@ -1,7 +1,14 @@
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import {
   createSupabaseServerActionClient,
   createSupabaseServerComponentClient,
 } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+import {
+  STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+  STOREFRONT_CATALOG_TAG,
+} from "@/lib/constants/cache";
 import { expandColorFilterValues } from "@/lib/constants/color-palette";
 import { POSTGREST_MAX_ROWS } from "@/lib/constants/supabase";
 import {
@@ -631,95 +638,146 @@ export async function getAdminProductStockFlags(
 
 /**
  * Distinct color / size values from variants of active products (storefront facets).
+ * Throws on query error so a failure is never cached.
+ */
+async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
+  const supabase = createSupabasePublicClient();
+  // Public RLS already limits reads to variants of active products.
+  const { data, error } = await supabase
+    .from("customised_products")
+    .select("color, size");
+
+  if (error) {
+    throw new Error(`Failed to load variant facets: ${error.message}`);
+  }
+
+  const colorSet = new Map<string, string>();
+  const sizeSet = new Map<string, string>();
+
+  for (const row of data ?? []) {
+    const color = (row as { color: string | null }).color?.trim();
+    if (color) {
+      const key = color.toUpperCase();
+      if (!colorSet.has(key)) colorSet.set(key, color);
+    }
+    const size = (row as { size: string | null }).size?.trim();
+    if (size) {
+      const key = size.toUpperCase();
+      if (!sizeSet.has(key)) sizeSet.set(key, size);
+    }
+  }
+
+  return {
+    colors: [...colorSet.values()].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    ),
+    sizes: [...sizeSet.values()].sort((a, b) =>
+      a.localeCompare(b, undefined, {
+        sensitivity: "base",
+        numeric: true,
+      }),
+    ),
+  };
+}
+
+// Built per call (cheap; keyed by the key parts) so modules that mock
+// next/cache in tests can still import this file.
+function getCachedProductVariantFacets() {
+  return unstable_cache(
+    fetchProductVariantFacets,
+    ["storefront-product-variant-facets"],
+    {
+      tags: [STOREFRONT_CATALOG_TAG],
+      revalidate: STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+    },
+  )();
+}
+
+/**
+ * Storefront color / size facets, shared across visitors and cached briefly.
  */
 export async function getProductVariantFacets(): Promise<ProductVariantFacets> {
   try {
-    const supabase = await createSupabaseServerComponentClient();
-    // Public RLS already limits reads to variants of active products.
-    const { data, error } = await supabase
-      .from("customised_products")
-      .select("color, size");
-
-    if (error) {
-      console.error("Error fetching variant facets:", error);
-      return { colors: [], sizes: [] };
-    }
-
-    const colorSet = new Map<string, string>();
-    const sizeSet = new Map<string, string>();
-
-    for (const row of data ?? []) {
-      const color = (row as { color: string | null }).color?.trim();
-      if (color) {
-        const key = color.toUpperCase();
-        if (!colorSet.has(key)) colorSet.set(key, color);
-      }
-      const size = (row as { size: string | null }).size?.trim();
-      if (size) {
-        const key = size.toUpperCase();
-        if (!sizeSet.has(key)) sizeSet.set(key, size);
-      }
-    }
-
-    return {
-      colors: [...colorSet.values()].sort((a, b) =>
-        a.localeCompare(b, undefined, { sensitivity: "base" }),
-      ),
-      sizes: [...sizeSet.values()].sort((a, b) =>
-        a.localeCompare(b, undefined, {
-          sensitivity: "base",
-          numeric: true,
-        }),
-      ),
-    };
+    return await getCachedProductVariantFacets();
   } catch (error) {
-    console.error("Unexpected error in getProductVariantFacets:", error);
+    console.error("Error fetching variant facets:", error);
     return { colors: [], sizes: [] };
   }
 }
 
 /**
  * Min/max active product effective prices for the storefront price slider.
+ * Throws on query error so a failure is never cached.
+ */
+async function fetchProductPriceBounds(): Promise<{
+  minPrice: number;
+  maxPrice: number;
+}> {
+  const supabase = createSupabasePublicClient();
+
+  const [minResult, maxResult] = await Promise.all([
+    supabase
+      .from("products")
+      .select("min_effective_price")
+      .eq("is_active", true)
+      .eq(SELLABLE_COLUMN, true)
+      .order("min_effective_price", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("products")
+      .select("max_effective_price")
+      .eq("is_active", true)
+      .eq(SELLABLE_COLUMN, true)
+      .order("max_effective_price", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (minResult.error || maxResult.error) {
+    throw new Error("Failed to load price bounds.");
+  }
+
+  const minRow = minResult.data;
+  const maxRow = maxResult.data;
+
+  const minPrice =
+    minRow?.min_effective_price != null
+      ? Math.floor(Number(minRow.min_effective_price))
+      : 0;
+  const maxPrice =
+    maxRow?.max_effective_price != null
+      ? Math.ceil(Number(maxRow.max_effective_price))
+      : 1000;
+
+  return {
+    minPrice,
+    maxPrice: Math.max(maxPrice, minPrice),
+  };
+}
+
+// Built per call (cheap; keyed by the key parts) so modules that mock
+// next/cache in tests can still import this file.
+function getCachedProductPriceBounds() {
+  return unstable_cache(
+    fetchProductPriceBounds,
+    ["storefront-product-price-bounds"],
+    {
+      tags: [STOREFRONT_CATALOG_TAG],
+      revalidate: STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+    },
+  )();
+}
+
+/**
+ * Storefront price slider bounds, shared across visitors and cached briefly.
  */
 export async function getProductPriceBounds(): Promise<{
   minPrice: number;
   maxPrice: number;
 }> {
   try {
-    const supabase = await createSupabaseServerComponentClient();
-
-    const [{ data: minRow }, { data: maxRow }] = await Promise.all([
-      supabase
-        .from("products")
-        .select("min_effective_price")
-        .eq("is_active", true)
-        .eq(SELLABLE_COLUMN, true)
-        .order("min_effective_price", { ascending: true })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("products")
-        .select("max_effective_price")
-        .eq("is_active", true)
-        .eq(SELLABLE_COLUMN, true)
-        .order("max_effective_price", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-
-    const minPrice =
-      minRow?.min_effective_price != null
-        ? Math.floor(Number(minRow.min_effective_price))
-        : 0;
-    const maxPrice =
-      maxRow?.max_effective_price != null
-        ? Math.ceil(Number(maxRow.max_effective_price))
-        : 1000;
-
-    return {
-      minPrice,
-      maxPrice: Math.max(maxPrice, minPrice),
-    };
+    return await getCachedProductPriceBounds();
   } catch {
     return { minPrice: 0, maxPrice: 1000 };
   }
@@ -748,8 +806,6 @@ export async function getRelatedProducts(
     }
   };
 
-  const remaining = () => limit - results.length;
-
   const safeGetProducts = async (params: GetProductsRepoParams) => {
     try {
       return await getProducts(params);
@@ -759,47 +815,35 @@ export async function getRelatedProducts(
     }
   };
 
-  if (product.brand_id && product.category_id && remaining() > 0) {
-    const { data } = await safeGetProducts({
+  const baseParams: GetProductsRepoParams = {
+    excludeId: product.id,
+    page: 1,
+    pageSize: limit,
+    sort: "created_at-desc",
+  };
+
+  // Tiers in priority order. They run in parallel (one round trip instead of
+  // up to four) and are merged in the same order, so the result matches the
+  // old sequential fill: brand+category, then brand, then category, then rest.
+  const tiers: GetProductsRepoParams[] = [];
+  if (product.brand_id && product.category_id) {
+    tiers.push({
+      ...baseParams,
       brandId: product.brand_id,
       categoryId: product.category_id,
-      excludeId: product.id,
-      page: 1,
-      pageSize: remaining(),
-      sort: "created_at-desc",
     });
-    append(data);
   }
-
-  if (product.brand_id && remaining() > 0) {
-    const { data } = await safeGetProducts({
-      brandId: product.brand_id,
-      excludeId: product.id,
-      page: 1,
-      pageSize: remaining(),
-      sort: "created_at-desc",
-    });
-    append(data);
+  if (product.brand_id) {
+    tiers.push({ ...baseParams, brandId: product.brand_id });
   }
-
-  if (product.category_id && remaining() > 0) {
-    const { data } = await safeGetProducts({
-      categoryId: product.category_id,
-      excludeId: product.id,
-      page: 1,
-      pageSize: remaining(),
-      sort: "created_at-desc",
-    });
-    append(data);
+  if (product.category_id) {
+    tiers.push({ ...baseParams, categoryId: product.category_id });
   }
+  tiers.push(baseParams);
 
-  if (remaining() > 0) {
-    const { data } = await safeGetProducts({
-      excludeId: product.id,
-      page: 1,
-      pageSize: remaining(),
-      sort: "created_at-desc",
-    });
+  const tierResults = await Promise.all(tiers.map(safeGetProducts));
+  for (const { data } of tierResults) {
+    if (results.length >= limit) break;
     append(data);
   }
 
@@ -808,8 +852,10 @@ export async function getRelatedProducts(
 
 /**
  * Fetch a single product by slug with relations.
+ * Wrapped in React `cache` so generateMetadata and the page share one query
+ * per request.
  */
-export async function getProductBySlug(
+export const getProductBySlug = cache(async function getProductBySlug(
   slug: string,
 ): Promise<ProductWithRelations | null> {
   try {
@@ -832,7 +878,7 @@ export async function getProductBySlug(
     console.error("Unexpected error in getProductBySlug:", error);
     return null;
   }
-}
+});
 
 /**
  * Fetch a single product by id with relations.
