@@ -20,7 +20,8 @@ export const metadata: Metadata = {
   },
   description: "Modern ecommerce experience by Aviora Wear.",
   icons: {
-    icon: "/aviora-logo.png",
+    icon: [{ url: "/aviora-favicon-round.png", type: "image/png" }],
+    apple: "/aviora-favicon-round.png",
   },
 };
 
