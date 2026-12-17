@@ -1,7 +1,13 @@
+import { unstable_cache } from "next/cache";
 import {
   createSupabaseServerActionClient,
   createSupabaseServerComponentClient,
 } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+import {
+  STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+  STOREFRONT_CATALOG_TAG,
+} from "@/lib/constants/cache";
 import type { Category } from "@/types/product";
 import type {
   CategoryBaseInput,
@@ -17,25 +23,46 @@ export interface HomeCategory {
 }
 
 /**
+ * Active categories ordered by name, read with the public client.
+ * Throws on query error so a failure is never cached.
+ */
+async function fetchActiveCategories(): Promise<Category[]> {
+  const supabase = createSupabasePublicClient();
+  const { data, error } = await supabase
+    .from("categories")
+    .select("*")
+    .eq("is_active", true)
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw new Error(`Failed to load categories: ${error.message}`);
+  }
+
+  return (data ?? []) as Category[];
+}
+
+// Built per call (cheap; keyed by the key parts) so modules that mock
+// next/cache in tests can still import this file.
+function getCachedActiveCategories() {
+  return unstable_cache(
+    fetchActiveCategories,
+    ["storefront-active-categories"],
+    {
+      tags: [STOREFRONT_CATALOG_TAG],
+      revalidate: STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+    },
+  )();
+}
+
+/**
  * Fetch all active categories, ordered by name (storefront / public).
+ * Shared across visitors and cached briefly.
  */
 export async function getCategories(): Promise<Category[]> {
   try {
-    const supabase = await createSupabaseServerComponentClient();
-    const { data, error } = await supabase
-      .from("categories")
-      .select("*")
-      .eq("is_active", true)
-      .order("name", { ascending: true });
-
-    if (error) {
-      console.error("Error fetching categories:", error);
-      return [];
-    }
-
-    return (data ?? []) as Category[];
+    return await getCachedActiveCategories();
   } catch (error) {
-    console.error("Unexpected error in getActiveCategories:", error);
+    console.error("Error fetching categories:", error);
     return [];
   }
 }
@@ -143,20 +170,9 @@ export async function getHomeCategories(): Promise<HomeCategory[]> {
  * Fetch a category id by slug (for filtering products).
  */
 export async function getCategoryIdBySlug(slug: string): Promise<string | null> {
-  try {
-    const supabase = await createSupabaseServerComponentClient();
-    const { data, error } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("slug", slug)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (error || !data) return null;
-    return (data as { id: string }).id;
-  } catch {
-    return null;
-  }
+  // Resolved from the cached active-category list (no extra round trip).
+  const categories = await getCategories();
+  return categories.find((category) => category.slug === slug)?.id ?? null;
 }
 
 /**

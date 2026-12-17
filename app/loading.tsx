@@ -1,6 +1,5 @@
-import { FullPageLoader } from "@/components/feedback/FullPageLoader";
+import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 
 export default function Loading() {
-    return <FullPageLoader />;
+    return <PageSkeleton />;
 }
-

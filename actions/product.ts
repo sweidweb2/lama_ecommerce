@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateStorefrontCatalog } from "@/lib/cache/revalidate-catalog";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -191,6 +192,7 @@ export async function createProductAction(
 
     revalidatePath("/admin/products");
     revalidatePath("/admin/products", "layout");
+    revalidateStorefrontCatalog();
 
     if (imageUploadFailed || variantCreateFailed) {
       return {
@@ -247,6 +249,7 @@ export async function updateProductAction(
 
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${id}`);
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in updateProductAction:", error);
@@ -272,6 +275,7 @@ export async function deleteProductAction(
     }
 
     revalidatePath("/admin/products");
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in deleteProductAction:", error);
@@ -473,6 +477,7 @@ export async function createProductVariantAction(
       );
       if (!uploaded.success) {
         revalidatePath("/admin/products", "layout");
+        revalidateStorefrontCatalog();
         return {
           success: false,
           error: uploaded.error
@@ -483,6 +488,7 @@ export async function createProductVariantAction(
     }
 
     revalidatePath("/admin/products", "layout");
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in createProductVariantAction:", error);
@@ -579,6 +585,7 @@ export async function updateProductVariantAction(
       );
       if (!uploaded.success) {
         revalidatePath("/admin/products", "layout");
+        revalidateStorefrontCatalog();
         return {
           success: false,
           error: uploaded.error
@@ -589,6 +596,7 @@ export async function updateProductVariantAction(
     }
 
     revalidatePath("/admin/products", "layout");
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in updateProductVariantAction:", error);
@@ -624,6 +632,7 @@ export async function deleteProductVariantAction(
     }
 
     revalidatePath("/admin/products", "layout");
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in deleteProductVariantAction:", error);

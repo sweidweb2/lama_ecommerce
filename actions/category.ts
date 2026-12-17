@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateStorefrontCatalog } from "@/lib/cache/revalidate-catalog";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -38,6 +39,7 @@ export async function createCategoryAction(formData: FormData): Promise<void> {
     }
 
     revalidatePath("/admin/categories");
+    revalidateStorefrontCatalog();
   } catch (error) {
     console.error("Unexpected error in createCategoryAction:", error);
     throw error;
@@ -63,6 +65,7 @@ export async function updateCategoryAction(formData: FormData): Promise<void> {
     }
 
     revalidatePath("/admin/categories");
+    revalidateStorefrontCatalog();
   } catch (error) {
     console.error("Unexpected error in updateCategoryAction:", error);
     throw error;
@@ -83,6 +86,7 @@ export async function deleteCategoryAction(
     }
 
     revalidatePath("/admin/categories");
+    revalidateStorefrontCatalog();
     return { success: true };
   } catch (error) {
     console.error("Unexpected error in deleteCategoryAction:", error);

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateStorefrontCatalog } from "@/lib/cache/revalidate-catalog";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -46,6 +47,7 @@ function revalidateProductPages() {
   revalidatePath("/admin/products", "layout");
   // Storefront price, editions picker and listing prices.
   revalidatePath("/products", "layout");
+  revalidateStorefrontCatalog();
 }
 
 export async function createProductEditionAction(

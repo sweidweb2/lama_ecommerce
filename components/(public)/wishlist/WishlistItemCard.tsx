@@ -56,6 +56,7 @@ export function WishlistItemCard({
         return
       }
       toast.success('Removed from wishlist')
+      window.dispatchEvent(new Event('wishlist:updated'))
     })
   }
 

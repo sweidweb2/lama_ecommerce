@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateStorefrontCatalog } from "@/lib/cache/revalidate-catalog";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { encryptOrderId } from "@/lib/utils/encryption";
@@ -81,6 +82,7 @@ export async function forceDeleteAction(
     revalidatePath("/admin/products", "layout");
     revalidatePath("/admin/orders", "layout");
     revalidatePath("/admin", "page");
+    revalidateStorefrontCatalog();
 
     return {
       success: true,
