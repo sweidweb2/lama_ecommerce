@@ -73,6 +73,8 @@ export interface ProductEdition {
   /** NULL = product base price. A variant price_override still wins. */
   price: number | null;
   sort_order: number;
+  /** Hidden from the store: its variants can't be bought (kept for order history). */
+  is_hidden: boolean;
   created_at: string;
   updated_at: string;
 }

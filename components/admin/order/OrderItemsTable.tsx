@@ -1,6 +1,13 @@
 'use client'
 
-import { formatVariantLabel } from "@/lib/products/variant-label"
+import { displayColorName, formatVariantLabel } from "@/lib/products/variant-label"
+
+/** Admin color label: the name customers saw, plus the exact stored HEX. */
+function adminColorLabel(color: string | null | undefined): string | null {
+  const name = displayColorName(color)
+  if (!name || !color) return name
+  return name.toLowerCase() === color.trim().toLowerCase() ? name : `${name} (${color.trim()})`
+}
 import { useState, useMemo } from "react"
 import {
   Table,
@@ -170,7 +177,7 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
                   <SelectItem value="all">All Colors</SelectItem>
                   {uniqueColors.map((color) => (
                     <SelectItem key={color} value={color}>
-                      {color}
+                      {adminColorLabel(color) ?? color}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -318,9 +325,9 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       <div className="max-w-[150px] truncate" title={
-                        formatVariantLabel({ edition: item.edition_snapshot, color: item.color_snapshot, size: item.size_snapshot, material: item.material_snapshot }) || "—"
+                        formatVariantLabel({ edition: item.edition_snapshot, color: adminColorLabel(item.color_snapshot), size: item.size_snapshot, material: item.material_snapshot }) || "—"
                       }>
-                        {formatVariantLabel({ edition: item.edition_snapshot, color: item.color_snapshot, size: item.size_snapshot, material: item.material_snapshot }) || "—"}
+                        {formatVariantLabel({ edition: item.edition_snapshot, color: adminColorLabel(item.color_snapshot), size: item.size_snapshot, material: item.material_snapshot }) || "—"}
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{formatPrice(item.price_snapshot || 0)}</TableCell>

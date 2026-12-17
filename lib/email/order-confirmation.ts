@@ -1,4 +1,5 @@
 import { buildSignedOrderDetailsUrl } from "@/lib/email/order-details-url";
+import { displayColorName } from "@/lib/products/variant-label";
 import type { Order, OrderItem } from "@/types/order";
 
 function formatMoney(value: number | null | undefined): string {
@@ -21,7 +22,7 @@ function variantLabel(item: OrderItem): string {
     item.edition_snapshot,
     item.size_snapshot,
     item.material_snapshot,
-    item.color_snapshot,
+    displayColorName(item.color_snapshot),
   ]
     .filter((part): part is string => Boolean(part && part.trim()))
     .map((part) => escapeHtml(part));

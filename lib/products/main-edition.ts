@@ -45,10 +45,11 @@ export function variantChoiceName(
 
 /**
  * Storefront choices for a product page: the main product (when it has
- * variants) followed by the editions. Variants of the main product get
- * MAIN_EDITION_KEY as edition_id so the picker, prices and gallery treat the
- * main product like any other choice. Products without editions are returned
- * unchanged (no picker).
+ * variants) followed by the editions that can be bought. Hidden editions and
+ * their variants are left out, and so are editions with no variants. Variants
+ * of the main product get MAIN_EDITION_KEY as edition_id so the picker, prices
+ * and gallery treat the main product like any other choice. When no edition is
+ * left, the product is shown like one without editions (no picker).
  */
 export function buildStorefrontChoices<
   E extends {
@@ -58,6 +59,7 @@ export function buildStorefrontChoices<
     description: string | null;
     price: number | null;
     sort_order: number;
+    is_hidden?: boolean;
     created_at: string;
     updated_at: string;
   },
@@ -73,11 +75,26 @@ export function buildStorefrontChoices<
   editions: E[],
   variants: V[],
 ): { choices: E[]; variants: V[] } {
-  if (editions.length === 0) {
-    return { choices: editions, variants };
+  const hiddenIds = new Set(
+    editions.filter((edition) => edition.is_hidden).map((edition) => edition.id),
+  );
+  const buyableVariants =
+    hiddenIds.size === 0
+      ? variants
+      : variants.filter(
+          (variant) => !variant.edition_id || !hiddenIds.has(variant.edition_id),
+        );
+  const visibleEditions = editions.filter(
+    (edition) =>
+      !edition.is_hidden &&
+      buyableVariants.some((variant) => variant.edition_id === edition.id),
+  );
+
+  if (visibleEditions.length === 0) {
+    return { choices: [], variants: buyableVariants };
   }
 
-  const hasMainVariants = variants.some((variant) => !variant.edition_id);
+  const hasMainVariants = buyableVariants.some((variant) => !variant.edition_id);
   const mainChoice = {
     id: MAIN_EDITION_KEY,
     product_id: product.id,
@@ -85,13 +102,14 @@ export function buildStorefrontChoices<
     description: null,
     price: product.price,
     sort_order: -1,
+    is_hidden: false,
     created_at: product.created_at,
     updated_at: product.updated_at,
   } as E;
 
   return {
-    choices: hasMainVariants ? [mainChoice, ...editions] : editions,
-    variants: variants.map((variant) =>
+    choices: hasMainVariants ? [mainChoice, ...visibleEditions] : visibleEditions,
+    variants: buyableVariants.map((variant) =>
       variant.edition_id ? variant : { ...variant, edition_id: MAIN_EDITION_KEY },
     ),
   };

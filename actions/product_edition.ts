@@ -14,6 +14,7 @@ import {
   createProductEditionService,
   deleteProductEditionService,
   getProductEditionsService,
+  setProductEditionHiddenService,
   updateMainEditionLabelService,
   updateProductEditionService,
 } from "@/services/product_edition.service";
@@ -36,6 +37,11 @@ function formSortOrder(formData: FormData): number | undefined {
   return raw === null ? undefined : Number(raw);
 }
 
+/** The admin ticked "sell this edition for free" (price 0). */
+function formAllowFree(formData: FormData): boolean {
+  return formString(formData, "allow_free") === "true";
+}
+
 function revalidateProductPages() {
   revalidatePath("/admin/products", "layout");
   // Storefront price, editions picker and listing prices.
@@ -54,6 +60,7 @@ export async function createProductEditionAction(
       description: formString(formData, "description"),
       price: formPrice(formData, "price"),
       sort_order: formSortOrder(formData),
+      allow_free: formAllowFree(formData),
     });
     if (!parsed.success) {
       return { success: false, error: firstZodMessage(parsed.error) };
@@ -87,6 +94,7 @@ export async function updateProductEditionAction(
       description: formString(formData, "description"),
       price: formPrice(formData, "price"),
       sort_order: formSortOrder(formData),
+      allow_free: formAllowFree(formData),
     });
     if (!parsed.success) {
       return { success: false, error: firstZodMessage(parsed.error) };
@@ -123,6 +131,34 @@ export async function deleteProductEditionAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to delete edition",
+    };
+  }
+}
+
+/** Hide an edition from the store, or show it again. */
+export async function setProductEditionHiddenAction(
+  formData: FormData,
+): Promise<ProductEditionMutationResult> {
+  try {
+    await requireAdmin();
+
+    const id = idSchema.safeParse(formString(formData, "edition_id"));
+    if (!id.success) {
+      return { success: false, error: "Invalid edition" };
+    }
+    const hidden = formString(formData, "hidden");
+    if (hidden !== "true" && hidden !== "false") {
+      return { success: false, error: "Invalid value" };
+    }
+
+    await setProductEditionHiddenService(id.data, hidden === "true");
+    revalidateProductPages();
+    return { success: true };
+  } catch (error) {
+    console.error("Unexpected error in setProductEditionHiddenAction:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to update edition",
     };
   }
 }

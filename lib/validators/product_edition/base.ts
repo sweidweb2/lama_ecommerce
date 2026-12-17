@@ -30,6 +30,17 @@ const editionPrice = z
   .optional()
   .transform((value) => (value === undefined ? null : value));
 
+export const FREE_EDITION_CONFIRM_MESSAGE =
+  "A price of 0 sells this edition for free. Tick the box to confirm, or leave the price empty to use the product price.";
+
+/** A price of exactly 0 must be confirmed (empty = product price). */
+function isFreeConfirmed(value: {
+  price?: number | null;
+  allow_free?: boolean;
+}): boolean {
+  return value.price !== 0 || value.allow_free === true;
+}
+
 const sortOrder = z
   .number()
   .int("Order must be a whole number")
@@ -42,7 +53,9 @@ export const createProductEditionSchema = z.object({
   description: editionDescription,
   price: editionPrice,
   sort_order: sortOrder.optional().default(0),
-});
+  is_hidden: z.boolean().optional(),
+  allow_free: z.boolean().optional(),
+}).refine(isFreeConfirmed, { message: FREE_EDITION_CONFIRM_MESSAGE, path: ["price"] });
 
 // Partial update: a missing key leaves the column unchanged.
 export const updateProductEditionSchema = z.object({
@@ -64,7 +77,9 @@ export const updateProductEditionSchema = z.object({
     .nullable()
     .optional(),
   sort_order: sortOrder.optional(),
-});
+  is_hidden: z.boolean().optional(),
+  allow_free: z.boolean().optional(),
+}).refine(isFreeConfirmed, { message: FREE_EDITION_CONFIRM_MESSAGE, path: ["price"] });
 
 export type CreateProductEditionInput = z.output<typeof createProductEditionSchema>;
 export type UpdateProductEditionInput = z.output<typeof updateProductEditionSchema>;

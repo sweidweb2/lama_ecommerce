@@ -74,6 +74,8 @@ export function CreateVariantForm({
   const [quantityStock, setQuantityStock] = useState("")
   const [skuVariant, setSkuVariant] = useState("")
   const [priceOverride, setPriceOverride] = useState("")
+  // With several choices, each gets its own override (key: choice id).
+  const [choicePriceOverrides, setChoicePriceOverrides] = useState<Record<string, string>>({})
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof z.input<typeof createProductVariantSchema>, string>>>({})
@@ -95,6 +97,7 @@ export function CreateVariantForm({
     setQuantityStock("")
     setSkuVariant("")
     setPriceOverride("")
+    setChoicePriceOverrides({})
     setPickedEditionIds([MAIN_EDITION_KEY])
     clearImage()
     setErrors({})
@@ -112,6 +115,7 @@ export function CreateVariantForm({
   const selectedChoices = choices.filter((choice) =>
     selectedEditionIds.includes(choice.id),
   )
+  const hasPerChoicePrices = hasEditions && selectedChoices.length > 1
   // Price shown as the fallback hint for "Price Override".
   const fallbackPriceLabel =
     selectedChoices.length === 1
@@ -135,7 +139,19 @@ export function CreateVariantForm({
       material: trimmedMaterial,
       quantity_stock: quantityStock ? Number(quantityStock) : 0,
       sku_variant: trimmedSkuVariant,
-      price_override: priceOverride ? Number(priceOverride) : null,
+      // Several choices: each override is checked and sent on its own below.
+      price_override: !hasPerChoicePrices && priceOverride ? Number(priceOverride) : null,
+    }
+
+    if (hasPerChoicePrices) {
+      const invalid = selectedChoices.find((choice) => {
+        const raw = choicePriceOverrides[choice.id]?.trim() ?? ""
+        return raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0)
+      })
+      if (invalid) {
+        setErrors({ price_override: `Price override for ${invalid.name} must be 0 or greater` })
+        return
+      }
     }
 
     const parsed = createProductVariantSchema.safeParse(candidate)
@@ -182,6 +198,12 @@ export function CreateVariantForm({
       if (hasEditions) {
         for (const editionId of selectedEditionIds) {
           formData.append("edition_ids", editionId)
+          if (hasPerChoicePrices) {
+            formData.set(
+              `price_override_for:${editionId}`,
+              choicePriceOverrides[editionId]?.trim() ?? "",
+            )
+          }
         }
       }
       if (imageFile && imageFile.size > 0) {
@@ -296,8 +318,9 @@ export function CreateVariantForm({
               </div>
               <p className="text-xs text-muted-foreground">
                 Pick one or more. Each selected choice gets its own variant with its own
-                stock. The main product keeps the SKU as typed; with several choices,
-                each edition&apos;s SKU gets the edition as a suffix.
+                stock and price. The main product keeps the SKU as typed; with several
+                choices, each edition&apos;s SKU gets the edition as a suffix (for
+                example -COPY-A, or -ED2 for a name without English letters).
               </p>
               {errors.edition_id && (
                 <p className="text-xs text-destructive">{errors.edition_id}</p>
@@ -565,7 +588,45 @@ export function CreateVariantForm({
             )}
           </div>
 
-          {/* Price Override */}
+          {/* Price Override: one per choice when several are selected */}
+          {hasPerChoicePrices ? (
+            <div className="space-y-2" data-testid="per-choice-price-overrides">
+              <Label>Price Override</Label>
+              <p className="text-xs text-muted-foreground">
+                Each choice has its own price. Leave a field empty to use that
+                choice&apos;s price.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {selectedChoices.map((choice) => (
+                  <div key={choice.id} className="space-y-1">
+                    <Label
+                      htmlFor={`price-override-${choice.id}`}
+                      className="text-xs font-normal text-muted-foreground"
+                    >
+                      {choice.name}
+                    </Label>
+                    <Input
+                      id={`price-override-${choice.id}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={choicePriceOverrides[choice.id] ?? ""}
+                      onChange={(e) =>
+                        setChoicePriceOverrides((current) => ({
+                          ...current,
+                          [choice.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={`Default: ${formatPrice(choice.price)}`}
+                    />
+                  </div>
+                ))}
+              </div>
+              {errors.price_override && (
+                <p className="text-xs text-destructive">{errors.price_override}</p>
+              )}
+            </div>
+          ) : (
           <div className="space-y-2">
             <Label htmlFor="price-override">Price Override</Label>
             <Input
@@ -586,6 +647,7 @@ export function CreateVariantForm({
               <p className="text-xs text-destructive">{errors.price_override}</p>
             )}
           </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="variant-image">Variant image</Label>

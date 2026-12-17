@@ -529,7 +529,8 @@ export async function getProducts(
 }
 
 /**
- * Marks each product with is_out_of_stock when no variant has quantity_stock > 0.
+ * Marks each product with is_out_of_stock when no variant that can be bought
+ * (not in a hidden edition) has quantity_stock > 0.
  */
 async function attachOutOfStockFlags(
   supabase: Awaited<ReturnType<typeof createSupabaseServerComponentClient>>,
@@ -540,7 +541,9 @@ async function attachOutOfStockFlags(
   const productIds = products.map((p) => p.id);
   const { data: variantRows, error } = await supabase
     .from("customised_products")
-    .select("product_id, quantity_stock")
+    .select(
+      "product_id, quantity_stock, edition:product_editions!customised_products_edition_fk(is_hidden)",
+    )
     .in("product_id", productIds);
 
   if (error) {
@@ -550,11 +553,12 @@ async function attachOutOfStockFlags(
 
   const inStockIds = new Set<string>();
   for (const row of variantRows ?? []) {
-    const { product_id, quantity_stock } = row as {
+    const { product_id, quantity_stock, edition } = row as unknown as {
       product_id: string;
       quantity_stock: number;
+      edition: { is_hidden: boolean } | null;
     };
-    if (quantity_stock > 0) {
+    if (quantity_stock > 0 && !edition?.is_hidden) {
       inStockIds.add(product_id);
     }
   }

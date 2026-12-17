@@ -106,6 +106,10 @@ export default async function CartPage() {
                   stock={item.stock}
                   unitPrice={item.unitPrice}
                   edition={item.edition}
+                  color={item.color}
+                  size={item.size}
+                  material={item.material}
+                  unavailable={item.editionHidden}
                 />
               ))}
             </div>

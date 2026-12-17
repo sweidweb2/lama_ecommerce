@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
 import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
+import { suggestSkuForMove } from "@/lib/products/variant-move"
 import type { ProductEdition } from "@/types/product"
 
 interface EditVariantDialogProps {
@@ -234,6 +235,20 @@ export function EditVariantDialog({
   const fallbackPrice =
     choices.find((choice) => choice.id === editionId)?.price ?? productPrice
 
+  // Moving the variant to another choice changes its price and leaves its SKU
+  // suffix behind, so the dialog spells it out and offers a matching SKU.
+  const originalEditionKey = variant.edition_id ?? MAIN_EDITION_KEY
+  const isMoving = hasEditions && editionId !== originalEditionKey
+  const moveSource = isMoving
+    ? choices.find((choice) => choice.id === originalEditionKey)
+    : undefined
+  const moveTarget = isMoving
+    ? choices.find((choice) => choice.id === editionId)
+    : undefined
+  const suggestedSku = isMoving
+    ? suggestSkuForMove(skuVariant, originalEditionKey, editionId, editions)
+    : null
+
   const handleSizeSelect = (selectedSize: string) => {
     setSize(selectedSize === size ? "" : selectedSize)
     if (selectedSize !== size) {
@@ -312,6 +327,50 @@ export function EditVariantDialog({
                 </div>
                 {errors.edition_id && (
                   <p className="text-xs text-destructive">{errors.edition_id}</p>
+                )}
+                {moveTarget && (
+                  <div
+                    className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+                    data-testid="variant-move-warning"
+                  >
+                    <p className="font-medium text-foreground">
+                      Moving this variant from {moveSource?.name} to {moveTarget.name}
+                    </p>
+                    <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                      {priceOverride.trim() !== "" ? (
+                        <li>
+                          It keeps its own price override ({formatPrice(Number(priceOverride))}),
+                          not the {moveTarget.name} price ({formatPrice(moveTarget.price)}).
+                          Clear the Price Override below to use the {moveTarget.name} price.
+                        </li>
+                      ) : (
+                        <li>
+                          Its price changes from {formatPrice(moveSource?.price ?? productPrice)} to{" "}
+                          {formatPrice(moveTarget.price)}.
+                        </li>
+                      )}
+                      <li>
+                        Shoppers who already have it in their cart will see and pay the new
+                        price and choice name. Past orders don&apos;t change.
+                      </li>
+                      {skuVariant.trim() !== "" && (
+                        <li>
+                          Its SKU stays &quot;{skuVariant.trim()}&quot; unless you change it.
+                        </li>
+                      )}
+                    </ul>
+                    {suggestedSku && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSkuVariant(suggestedSku)}
+                        data-testid="variant-move-sku"
+                      >
+                        Change SKU to {suggestedSku}
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             )}

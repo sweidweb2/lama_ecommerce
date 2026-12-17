@@ -166,6 +166,29 @@ export async function createProductVariants(
 }
 
 /**
+ * Which of these SKUs are already used by a variant (any product).
+ * Lets the admin form name the clashing SKU before inserting.
+ */
+export async function getTakenVariantSkus(skus: string[]): Promise<string[]> {
+  const wanted = Array.from(new Set(skus.filter(Boolean)));
+  if (wanted.length === 0) return [];
+
+  const supabase = await createSupabaseServerActionClient();
+  const { data, error } = await supabase
+    .from("customised_products")
+    .select("sku_variant")
+    .in("sku_variant", wanted);
+
+  if (error) {
+    console.error("Error checking variant SKUs:", error);
+    throw new Error("Failed to check whether the SKU is already used.");
+  }
+  return (data ?? [])
+    .map((row) => (row as { sku_variant: string | null }).sku_variant)
+    .filter((sku): sku is string => Boolean(sku));
+}
+
+/**
  * Sum of order_items.quantity for a variant (all-time order history).
  */
 export async function getVariantOrderedQuantity(

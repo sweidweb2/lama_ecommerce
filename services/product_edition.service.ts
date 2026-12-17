@@ -4,6 +4,7 @@ import {
   deleteProductEdition,
   getProductEditionById,
   getProductEditionsByProductId,
+  getProductEditionsByProductIdOrThrow,
   getProductEditionsByProductIds,
   getMainEditionLabelsByProductIds,
   updateMainEditionLabel,
@@ -37,6 +38,17 @@ export async function getProductEditionsService(
   productId: string,
 ): Promise<ProductEdition[]> {
   return getProductEditionsByProductId(productId);
+}
+
+/**
+ * Editions of a product for the storefront. Throws when they can't be loaded,
+ * so the product page can ask the shopper to try again instead of showing the
+ * variants of every edition mixed together.
+ */
+export async function getStorefrontProductEditionsService(
+  productId: string,
+): Promise<ProductEdition[]> {
+  return getProductEditionsByProductIdOrThrow(productId);
 }
 
 /** Editions for many products (admin products table). */
@@ -74,6 +86,7 @@ export async function createProductEditionService(
     description: input.description ?? null,
     price: input.price ?? null,
     sort_order: input.sort_order ?? 0,
+    is_hidden: input.is_hidden ?? false,
   });
 }
 
@@ -98,7 +111,29 @@ export async function updateProductEditionService(
     description: input.description,
     price: input.price,
     sort_order: input.sort_order,
+    is_hidden: input.is_hidden,
   });
+}
+
+/**
+ * Hide an edition from the store, or show it again (admin). A hidden edition
+ * and its variants can't be bought, but stay for order history. This is how an
+ * edition that has sold is retired, since it can't be deleted.
+ */
+export async function setProductEditionHiddenService(
+  id: string,
+  hidden: boolean,
+): Promise<ProductEdition> {
+  await requireAdmin();
+
+  const existing = await getProductEditionById(id);
+  if (!existing) {
+    throw new Error("Edition not found.");
+  }
+  if (existing.is_hidden === hidden) {
+    return existing;
+  }
+  return updateProductEdition(id, { is_hidden: hidden });
 }
 
 /**
@@ -118,7 +153,7 @@ export async function deleteProductEditionService(
   const variantCount = await countVariantsForEdition(id);
   if (variantCount > 0) {
     throw new Error(
-      `Cannot delete edition: ${variantCount} variant(s) still use it. Move or delete those variants first.`,
+      `Cannot delete edition: ${variantCount} variant(s) still use it. Hide it instead to stop selling it, or move or delete those variants first.`,
     );
   }
 
@@ -141,7 +176,7 @@ export async function updateMainEditionLabelService(
   }
 
   const label = mainEditionLabel(input.label);
-  const editions = await getProductEditionsByProductId(input.product_id);
+  const editions = await getProductEditionsByProductIdOrThrow(input.product_id);
   if (editions.some((edition) => sameName(edition.name, label))) {
     throw new Error(`An edition of this product is already named "${label}".`);
   }

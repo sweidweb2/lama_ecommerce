@@ -10,6 +10,7 @@ export interface CreateProductEditionRepoInput {
   description: string | null;
   price: number | null;
   sort_order: number;
+  is_hidden?: boolean;
 }
 
 export interface UpdateProductEditionRepoInput {
@@ -17,10 +18,11 @@ export interface UpdateProductEditionRepoInput {
   description?: string | null;
   price?: number | null;
   sort_order?: number;
+  is_hidden?: boolean;
 }
 
 const EDITION_COLUMNS =
-  "id, product_id, name, description, price, sort_order, created_at, updated_at";
+  "id, product_id, name, description, price, sort_order, is_hidden, created_at, updated_at";
 
 function normalizeEdition(row: Record<string, unknown>): ProductEdition {
   const price = row.price;
@@ -34,6 +36,7 @@ function normalizeEdition(row: Record<string, unknown>): ProductEdition {
         ? null
         : Number(price),
     sort_order: Number(row.sort_order ?? 0),
+    is_hidden: row.is_hidden === true,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -50,7 +53,7 @@ function editionWriteError(error: {
   }
   if (error.code === "23503" || haystack.includes("customised_products_edition_fk")) {
     return new Error(
-      "Cannot delete edition: variants still use it. Move or delete those variants first.",
+      "Cannot delete edition: variants still use it. Hide it instead to stop selling it, or move or delete those variants first.",
     );
   }
   if (error.code === "23514") {
@@ -59,28 +62,41 @@ function editionWriteError(error: {
   return new Error(error.message || "Failed to save edition.");
 }
 
+async function fetchProductEditions(productId: string): Promise<ProductEdition[]> {
+  const supabase = await createSupabaseServerComponentClient();
+  const { data, error } = await supabase
+    .from("product_editions")
+    .select(EDITION_COLUMNS)
+    .eq("product_id", productId)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message || "Failed to load product editions.");
+  }
+  return (data ?? []).map((row) => normalizeEdition(row as Record<string, unknown>));
+}
+
 /** Editions of one product, in display order. RLS hides inactive products from shoppers. */
 export async function getProductEditionsByProductId(
   productId: string,
 ): Promise<ProductEdition[]> {
   try {
-    const supabase = await createSupabaseServerComponentClient();
-    const { data, error } = await supabase
-      .from("product_editions")
-      .select(EDITION_COLUMNS)
-      .eq("product_id", productId)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      console.error("Error fetching product editions:", error);
-      return [];
-    }
-    return (data ?? []).map((row) => normalizeEdition(row as Record<string, unknown>));
+    return await fetchProductEditions(productId);
   } catch (error) {
-    console.error("Unexpected error in getProductEditionsByProductId:", error);
+    console.error("Error fetching product editions:", error);
     return [];
   }
+}
+
+/**
+ * Same as getProductEditionsByProductId, but throws when the editions can't be
+ * loaded, so the product page never mistakes a failure for "no editions".
+ */
+export async function getProductEditionsByProductIdOrThrow(
+  productId: string,
+): Promise<ProductEdition[]> {
+  return fetchProductEditions(productId);
 }
 
 /** Editions for many products in one query (admin products table). */
@@ -160,6 +176,7 @@ export async function updateProductEdition(
   if (input.description !== undefined) updateData.description = input.description;
   if (input.price !== undefined) updateData.price = input.price;
   if (input.sort_order !== undefined) updateData.sort_order = input.sort_order;
+  if (input.is_hidden !== undefined) updateData.is_hidden = input.is_hidden;
 
   if (Object.keys(updateData).length === 0) {
     throw new Error("No edition fields to update.");

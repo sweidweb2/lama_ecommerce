@@ -127,8 +127,12 @@ export function AddCartItemDialog({ cartId, onAdd, showText = false }: AddCartIt
         getProductVariantsAction(productId),
         getProductEditionsAction(productId),
       ])
-      setVariants(data)
-      setEditions(productEditions)
+      // Hidden editions can't be bought, so they are not offered here.
+      const hiddenIds = new Set(
+        productEditions.filter((edition) => edition.is_hidden).map((edition) => edition.id),
+      )
+      setVariants(data.filter((v) => !v.edition_id || !hiddenIds.has(v.edition_id)))
+      setEditions(productEditions.filter((edition) => !edition.is_hidden))
       // The main product (no edition) is the first choice.
       setSelectedEditionId(MAIN_EDITION_KEY)
       setSelectedColor(null)

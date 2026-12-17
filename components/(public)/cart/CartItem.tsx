@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 import { deleteCartItemAction, updateCartItemQuantityAction } from "@/actions/cart";
+import { formatVariantDisplayLabel } from "@/lib/products/variant-label";
 import type { ProductWithRelations } from "@/types/product";
 
 interface CartItemProps {
@@ -26,6 +27,12 @@ interface CartItemProps {
   unitPrice?: number;
   /** Edition name (e.g. "Original"); omitted for products without editions. */
   edition?: string | null;
+  /** Chosen color (stored HEX or legacy name), size and material. */
+  color?: string | null;
+  size?: string | null;
+  material?: string | null;
+  /** The edition was taken off the store: this line can't be checked out. */
+  unavailable?: boolean;
 }
 
 export function CartItem({
@@ -35,6 +42,10 @@ export function CartItem({
   stock,
   unitPrice,
   edition,
+  color,
+  size,
+  material,
+  unavailable = false,
 }: CartItemProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -45,6 +56,8 @@ export function CartItem({
   const isProcessingRef = useRef(false);
 
   const lineUnitPrice = unitPrice ?? product.price;
+  // Tells apart two lines of the same product (e.g. Red / M and Blue / L).
+  const optionsLabel = formatVariantDisplayLabel({ color, size, material });
 
   const primaryImage =
     product.images?.find((img) => img.is_primary) || product.images?.[0];
@@ -185,6 +198,16 @@ export function CartItem({
             {edition && (
               <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5" data-testid="cart-item-edition">
                 Edition: <span className="font-medium text-foreground">{edition}</span>
+              </p>
+            )}
+            {optionsLabel && (
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5" data-testid="cart-item-options">
+                {optionsLabel}
+              </p>
+            )}
+            {unavailable && (
+              <p className="text-[11px] sm:text-xs font-medium text-destructive mt-0.5" data-testid="cart-item-unavailable">
+                No longer available. Remove it to check out.
               </p>
             )}
           </div>

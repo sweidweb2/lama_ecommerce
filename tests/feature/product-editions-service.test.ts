@@ -14,6 +14,8 @@ const deleteProductEdition = vi.fn();
 const createProductEdition = vi.fn();
 const getProductById = vi.fn();
 const updateMainEditionLabel = vi.fn();
+const updateProductEdition = vi.fn();
+const getTakenVariantSkus = vi.fn();
 
 vi.mock("@/lib/auth/require-admin", () => ({
   requireAdmin: (...args: unknown[]) => requireAdmin(...args),
@@ -30,17 +32,20 @@ vi.mock("@/repositories/product_variant.repository", () => ({
   getProductVariantsByProductIds: vi.fn(),
   getVariantOrderedQuantity: vi.fn(),
   getVariantCartReservedQuantity: vi.fn(),
+  getTakenVariantSkus: (...args: unknown[]) => getTakenVariantSkus(...args),
 }));
 
 vi.mock("@/repositories/product_edition.repository", () => ({
   getProductEditionsByProductId: (...args: unknown[]) =>
+    getProductEditionsByProductId(...args),
+  getProductEditionsByProductIdOrThrow: (...args: unknown[]) =>
     getProductEditionsByProductId(...args),
   getProductEditionsByProductIds: vi.fn(),
   getProductEditionById: (...args: unknown[]) => getProductEditionById(...args),
   countVariantsForEdition: (...args: unknown[]) => countVariantsForEdition(...args),
   deleteProductEdition: (...args: unknown[]) => deleteProductEdition(...args),
   createProductEdition: (...args: unknown[]) => createProductEdition(...args),
-  updateProductEdition: vi.fn(),
+  updateProductEdition: (...args: unknown[]) => updateProductEdition(...args),
   updateMainEditionLabel: (...args: unknown[]) => updateMainEditionLabel(...args),
   getMainEditionLabelsByProductIds: vi.fn(),
 }));
@@ -57,6 +62,7 @@ const original = {
   description: "Real leather",
   price: 150,
   sort_order: 0,
+  is_hidden: false,
   created_at: "2026-12-17T00:00:00.000Z",
   updated_at: "2026-12-17T00:00:00.000Z",
 };
@@ -77,6 +83,7 @@ describe("variants per edition", () => {
     vi.clearAllMocks();
     requireAdmin.mockResolvedValue(adminProfile);
     getProductVariantsByProductId.mockResolvedValue([]);
+    getTakenVariantSkus.mockResolvedValue([]);
     createProductVariants.mockImplementation(async (rows: unknown[]) =>
       rows.map((row, i) => ({ id: `v${i}`, ...(row as object) })),
     );
@@ -355,5 +362,99 @@ describe("main product choice name", () => {
         sort_order: 0,
       }),
     ).rejects.toThrow("main product choice");
+  });
+});
+
+describe("review fixes: SKUs, per-choice prices, hidden editions", () => {
+  const arabicOriginal = { ...original, name: "أصلي" };
+  const arabicCopy = { ...copyA, name: "نسخة أ" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireAdmin.mockResolvedValue(adminProfile);
+    getProductVariantsByProductId.mockResolvedValue([]);
+    getTakenVariantSkus.mockResolvedValue([]);
+    createProductVariants.mockImplementation(async (rows: unknown[]) =>
+      rows.map((row, i) => ({ id: `v${i}`, ...(row as object) })),
+    );
+  });
+
+  it("gives Arabic-named editions different SKU suffixes", async () => {
+    getProductEditionsByProductId.mockResolvedValue([arabicOriginal, arabicCopy]);
+    const { createProductVariantForEditionsService } = await import(
+      "@/services/product_variant.service"
+    );
+    await createProductVariantForEditionsService(input, [arabicOriginal.id, arabicCopy.id]);
+    expect(createProductVariants.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ sku_variant: "BAG-RED-M-ED1" }),
+      expect.objectContaining({ sku_variant: "BAG-RED-M-ED2" }),
+    ]);
+  });
+
+  it("names the SKU and choice that are already used", async () => {
+    getProductEditionsByProductId.mockResolvedValue([copyA]);
+    getTakenVariantSkus.mockResolvedValue(["BAG-RED-M-COPY-A"]);
+    const { createProductVariantForEditionsService } = await import(
+      "@/services/product_variant.service"
+    );
+    await expect(
+      createProductVariantForEditionsService(input, ["main", copyA.id]),
+    ).rejects.toThrow('SKU already used by another variant: "BAG-RED-M-COPY-A" (Copy A)');
+    expect(createProductVariants).not.toHaveBeenCalled();
+  });
+
+  it("gives each choice its own price override", async () => {
+    getProductEditionsByProductId.mockResolvedValue([copyA]);
+    const { createProductVariantForEditionsService } = await import(
+      "@/services/product_variant.service"
+    );
+    await createProductVariantForEditionsService(
+      { ...input, price_override: 999 },
+      ["main", copyA.id],
+      { main: 120, [copyA.id]: null },
+    );
+    expect(createProductVariants.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ edition_id: null, price_override: 120 }),
+      expect.objectContaining({ edition_id: copyA.id, price_override: null }),
+    ]);
+  });
+
+  it("hides an edition and shows it again", async () => {
+    getProductEditionById.mockResolvedValue(copyA);
+    updateProductEdition.mockImplementation(async (id: string, data: object) => ({
+      ...copyA,
+      ...data,
+      id,
+    }));
+    const { setProductEditionHiddenService } = await import(
+      "@/services/product_edition.service"
+    );
+    await expect(setProductEditionHiddenService(copyA.id, true)).resolves.toMatchObject({
+      is_hidden: true,
+    });
+    expect(updateProductEdition).toHaveBeenCalledWith(copyA.id, { is_hidden: true });
+
+    updateProductEdition.mockClear();
+    getProductEditionById.mockResolvedValue({ ...copyA, is_hidden: true });
+    await setProductEditionHiddenService(copyA.id, true);
+    expect(updateProductEdition).not.toHaveBeenCalled();
+  });
+
+  it("only admins can hide an edition", async () => {
+    requireAdmin.mockRejectedValue(new Error("Unauthorized"));
+    const { setProductEditionHiddenService } = await import(
+      "@/services/product_edition.service"
+    );
+    await expect(setProductEditionHiddenService(copyA.id, true)).rejects.toThrow("Unauthorized");
+    expect(updateProductEdition).not.toHaveBeenCalled();
+  });
+
+  it("suggests hiding when an edition with variants can't be deleted", async () => {
+    getProductEditionById.mockResolvedValue(copyA);
+    countVariantsForEdition.mockResolvedValue(2);
+    const { deleteProductEditionService } = await import(
+      "@/services/product_edition.service"
+    );
+    await expect(deleteProductEditionService(copyA.id)).rejects.toThrow("Hide it instead");
   });
 });
