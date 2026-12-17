@@ -48,6 +48,7 @@ export type Database = {
           price: number
           min_effective_price: number
           max_effective_price: number
+          main_edition_label: string | null
           is_featured: boolean
           is_trending: boolean
           is_active: boolean
@@ -66,6 +67,7 @@ export type Database = {
           price: number
           min_effective_price?: number
           max_effective_price?: number
+          main_edition_label?: string | null
           is_featured?: boolean
           is_trending?: boolean
           is_active?: boolean
@@ -84,6 +86,7 @@ export type Database = {
           price?: number
           min_effective_price?: number
           max_effective_price?: number
+          main_edition_label?: string | null
           is_featured?: boolean
           is_trending?: boolean
           is_active?: boolean

@@ -40,6 +40,8 @@ export interface Product {
   min_effective_price: number;
   /** Max COALESCE(variant price_override, base) — used for list filter overlap */
   max_effective_price: number;
+  /** Name of the main product choice when it has editions (null = "Standard"). */
+  main_edition_label?: string | null;
   is_featured: boolean;
   is_trending: boolean;
   is_active: boolean;

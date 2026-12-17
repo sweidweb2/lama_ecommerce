@@ -12,6 +12,7 @@ import { ProductDetailsBreadcrumbs } from '@/components/admin/product/ProductDet
 import { ProductViewsTable } from '@/components/admin/product/ProductViewsTable'
 import { StatCard } from '@/components/admin/stat-card'
 import { formatPrice } from '@/lib/utils'
+import { mainEditionLabel } from '@/lib/products/main-edition'
 import { decryptOrderId } from '@/lib/utils/encryption'
 import { Eye, ShoppingCart, ShoppingBag } from 'lucide-react'
 import { getAdminProductByIdService } from '@/services/product.service'
@@ -82,6 +83,8 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
     getProductEditionsService(product.id),
   ])
 
+  const mainName = mainEditionLabel(product.main_edition_label)
+
   const variantCountByEdition: Record<string, number> = {}
   let variantsWithoutEdition = 0
   for (const variant of realVariants) {
@@ -135,6 +138,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               showText
               brands={brands}
               categories={categories}
+              mainEditionName={editions.length > 0 ? mainName : undefined}
             />
             <DeleteProductDialog product={adminProduct} showText />
           </div>
@@ -185,10 +189,18 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                       <p className="text-sm font-medium mt-1 truncate">{product.sku || '—'}</p>
                     </div>
                     <div>
-                      <label className="text-sm font-medium text-muted-foreground">Price</label>
+                      <label className="text-sm font-medium text-muted-foreground">
+                        {editions.length > 0 ? `Price (${mainName})` : 'Price'}
+                      </label>
                       <p className="text-2xl font-bold text-primary mt-1">
                         {formatPrice(product.price)}
                       </p>
+                      {editions.length > 0 && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Price of the {mainName} choice. Editions without their own
+                          price use it too.
+                        </p>
+                      )}
                     </div>
                     
                   </div>
@@ -221,6 +233,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                 <ProductEditionsManager
                   productId={product.id}
                   productPrice={product.price}
+                  mainLabel={product.main_edition_label ?? null}
                   editions={editions}
                   variantCountByEdition={variantCountByEdition}
                   variantsWithoutEdition={variantsWithoutEdition}
@@ -237,6 +250,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                 <CreateVariantForm
                   productId={product.id}
                   productPrice={product.price}
+                  mainLabel={mainName}
                   editions={editions}
                 />
               </CardContent>
@@ -251,6 +265,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                 <VariantsTable
                   variants={variants}
                   productPrice={product.price}
+                  mainLabel={mainName}
                   editions={editions}
                 />
               </CardContent>

@@ -12,7 +12,11 @@ import {
   getAdminProductStockFlagsService,
 } from "@/services/product.service";
 import { getProductVariantsByProductIdsService } from "@/services/product_variant.service";
-import { getProductEditionsByProductIdsService } from "@/services/product_edition.service";
+import {
+  getMainEditionLabelsByProductIdsService,
+  getProductEditionsByProductIdsService,
+} from "@/services/product_edition.service";
+import { mainEditionLabel } from "@/lib/products/main-edition";
 import { getBrandsService } from "@/services/brand.service";
 import { getAdminCategoriesService } from "@/services/category.service";
 import { encryptOrderId } from "@/lib/utils/encryption";
@@ -63,14 +67,21 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       getProductVariantsByProductIdsService(productIds),
       getProductEditionsByProductIdsService(productIds),
     ]);
+    const productsWithEditions = new Set(editions.map((e) => e.product_id));
+    const mainLabels = await getMainEditionLabelsByProductIdsService(
+      Array.from(productsWithEditions),
+    );
     const editionNameById = new Map(editions.map((e) => [e.id, e.name]));
     for (const variant of variants) {
       const list = variantsByProductId.get(variant.product_id) ?? [];
       list.push({
         ...variant,
+        // Main-product variants show the main name once the product has editions.
         edition_name: variant.edition_id
           ? editionNameById.get(variant.edition_id) ?? null
-          : null,
+          : productsWithEditions.has(variant.product_id)
+            ? mainEditionLabel(mainLabels.get(variant.product_id))
+            : null,
       });
       variantsByProductId.set(variant.product_id, list);
     }

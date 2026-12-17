@@ -23,6 +23,7 @@ import { formatPrice } from "@/lib/utils"
 import { EditVariantDialog } from "./EditVariantDialog"
 import { DeleteVariantDialog } from "./DeleteVariantDialog"
 import { resolveVariantUnitPrice } from "@/lib/pricing/variant-price"
+import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
 import type { ProductEdition } from "@/types/product"
 
 export interface ProductVariant {
@@ -41,14 +42,22 @@ export interface ProductVariant {
 interface VariantsTableProps {
   variants: ProductVariant[]
   productPrice: number
+  /** Name of the main product choice (variants with no edition). */
+  mainLabel?: string
   editions?: ProductEdition[]
 }
 
 const VARIANTS_PER_PAGE = 10
 const MAX_PAGES = 10
 
-export function VariantsTable({ variants, productPrice, editions = [] }: VariantsTableProps) {
+export function VariantsTable({
+  variants,
+  productPrice,
+  mainLabel,
+  editions = [],
+}: VariantsTableProps) {
   const hasEditions = editions.length > 0
+  const mainName = mainEditionLabel(mainLabel)
   const editionById = useMemo(
     () => new Map(editions.map((edition) => [edition.id, edition])),
     [editions],
@@ -74,7 +83,8 @@ export function VariantsTable({ variants, productPrice, editions = [] }: Variant
   const filteredVariants = useMemo(() => {
     return variants.filter((variant) => {
       const matchesEdition =
-        editionFilter === "all" || (variant.edition_id ?? "") === editionFilter
+        editionFilter === "all" ||
+        (variant.edition_id ?? MAIN_EDITION_KEY) === editionFilter
       const matchesColor = colorFilter === "all" || variant.color === colorFilter
       const matchesSize = sizeFilter === "all" || variant.size === sizeFilter
       const matchesStock = stockFilter === "all" || 
@@ -170,6 +180,7 @@ export function VariantsTable({ variants, productPrice, editions = [] }: Variant
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Editions</SelectItem>
+                  <SelectItem value={MAIN_EDITION_KEY}>{mainName} (main)</SelectItem>
                   {editions.map((edition) => (
                     <SelectItem key={edition.id} value={edition.id}>
                       {edition.name}
@@ -312,7 +323,9 @@ export function VariantsTable({ variants, productPrice, editions = [] }: Variant
                 <TableRow key={variant.id}>
                   {hasEditions && (
                     <TableCell className="max-w-[160px] truncate font-medium">
-                      {(variant.edition_id && editionById.get(variant.edition_id)?.name) || "—"}
+                      {variant.edition_id
+                        ? editionById.get(variant.edition_id)?.name ?? "—"
+                        : mainName}
                     </TableCell>
                   )}
                   <TableCell>
@@ -351,7 +364,7 @@ export function VariantsTable({ variants, productPrice, editions = [] }: Variant
                     ) : (
                       <span
                         className="text-muted-foreground"
-                        title={variant.edition_id ? "Edition price" : "Base product price"}
+                        title={variant.edition_id ? "Edition price" : "Product price"}
                       >
                         {formatPrice(
                           resolveVariantUnitPrice({
@@ -369,6 +382,7 @@ export function VariantsTable({ variants, productPrice, editions = [] }: Variant
                       <EditVariantDialog
                         variant={variant}
                         productPrice={productPrice}
+                        mainLabel={mainLabel}
                         editions={editions}
                       />
                       <DeleteVariantDialog variant={variant} />

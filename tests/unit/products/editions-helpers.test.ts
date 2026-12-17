@@ -122,3 +122,70 @@ describe("product edition validators", () => {
     expect(parsed.description).toBeUndefined();
   });
 });
+
+describe("main product choice helpers", () => {
+  it("defaults the main name to Standard", async () => {
+    const { mainEditionLabel } = await import("@/lib/products/main-edition");
+    expect(mainEditionLabel(null)).toBe("Standard");
+    expect(mainEditionLabel("  ")).toBe("Standard");
+    expect(mainEditionLabel(" Original ")).toBe("Original");
+  });
+
+  it("names a variant by edition, main name, or nothing", async () => {
+    const { variantChoiceName } = await import("@/lib/products/main-edition");
+    expect(variantChoiceName("Copy A", { editions: [{ id: "e" }] })).toBe("Copy A");
+    expect(
+      variantChoiceName(null, { main_edition_label: "Original", editions: [{ id: "e" }] }),
+    ).toBe("Original");
+    expect(variantChoiceName(null, { editions: [{ id: "e" }] })).toBe("Standard");
+    expect(variantChoiceName(null, { editions: [] })).toBeNull();
+    expect(variantChoiceName(null, null)).toBeNull();
+  });
+
+  const product = {
+    id: "p1",
+    price: 100,
+    main_edition_label: "Original",
+    created_at: "2026-12-17T00:00:00.000Z",
+    updated_at: "2026-12-17T00:00:00.000Z",
+  };
+  const copyA = {
+    id: "e2",
+    product_id: "p1",
+    name: "Copy A",
+    description: null,
+    price: 60,
+    sort_order: 0,
+    created_at: product.created_at,
+    updated_at: product.updated_at,
+  };
+
+  it("puts the main product first and tags its variants", async () => {
+    const { buildStorefrontChoices, MAIN_EDITION_KEY } = await import(
+      "@/lib/products/main-edition"
+    );
+    const result = buildStorefrontChoices(product, [copyA], [
+      { id: "v1", edition_id: null },
+      { id: "v2", edition_id: "e2" },
+    ]);
+    expect(result.choices.map((c) => [c.id, c.name, c.price])).toEqual([
+      [MAIN_EDITION_KEY, "Original", 100],
+      ["e2", "Copy A", 60],
+    ]);
+    expect(result.variants.map((v) => v.edition_id)).toEqual([MAIN_EDITION_KEY, "e2"]);
+  });
+
+  it("hides the main product when it has no variants", async () => {
+    const { buildStorefrontChoices } = await import("@/lib/products/main-edition");
+    const result = buildStorefrontChoices(product, [copyA], [{ id: "v2", edition_id: "e2" }]);
+    expect(result.choices.map((c) => c.id)).toEqual(["e2"]);
+  });
+
+  it("leaves products without editions unchanged", async () => {
+    const { buildStorefrontChoices } = await import("@/lib/products/main-edition");
+    const variants = [{ id: "v1", edition_id: null }];
+    const result = buildStorefrontChoices(product, [], variants);
+    expect(result.choices).toEqual([]);
+    expect(result.variants).toBe(variants);
+  });
+});
