@@ -31,8 +31,8 @@ const DUPLICATE_VARIANT_MESSAGE =
   "A variant with this edition, color, size, and material already exists for this product.";
 
 /**
- * Friendly message for edition rules enforced by the database
- * (EDITION_REQUIRED trigger, composite edition FK). Null when unrelated.
+ * Friendly message for the edition rule enforced by the database
+ * (composite edition FK). Null when unrelated.
  */
 function editionRuleMessage(error: {
   code?: string;
@@ -40,9 +40,6 @@ function editionRuleMessage(error: {
   details?: string;
 }): string | null {
   const haystack = `${error.message ?? ""} ${error.details ?? ""}`;
-  if (haystack.includes("EDITION_REQUIRED")) {
-    return "This product has editions. Choose an edition for the variant.";
-  }
   if (haystack.includes("customised_products_edition_fk")) {
     return "The selected edition does not belong to this product.";
   }

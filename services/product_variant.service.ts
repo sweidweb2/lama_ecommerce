@@ -17,6 +17,7 @@ import { canonicalizeColorForStorage } from "@/lib/constants/color-palette";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getProductEditionsByProductId } from "@/repositories/product_edition.repository";
 import { skuForEdition } from "@/lib/products/edition-sku";
+import { isMainEditionKey } from "@/lib/products/main-edition";
 import type { ProductEdition, ProductVariant } from "@/types/product";
 
 function sameAttrs(
@@ -31,29 +32,20 @@ function sameAttrs(
 }
 
 /**
- * Resolve which editions a new variant is created for.
- * - Product without editions: no edition (one row).
- * - Product with editions: at least one valid edition of this product.
+ * Resolve which choices a new variant is created for. Each requested id is an
+ * edition id of this product, or MAIN_EDITION_KEY for the main product
+ * (edition NULL, product price). Nothing requested means the main product.
  */
 function resolveTargetEditions(
   editions: ProductEdition[],
   requestedIds: string[],
 ): Array<ProductEdition | null> {
   const ids = Array.from(new Set(requestedIds.filter(Boolean)));
-
-  if (editions.length === 0) {
-    if (ids.length > 0) {
-      throw new Error("This product has no editions. Add an edition first.");
-    }
-    return [null];
-  }
-
-  if (ids.length === 0) {
-    throw new Error("This product has editions. Choose at least one edition.");
-  }
+  if (ids.length === 0) return [null];
 
   const byId = new Map(editions.map((edition) => [edition.id, edition]));
   return ids.map((id) => {
+    if (isMainEditionKey(id)) return null;
     const edition = byId.get(id);
     if (!edition) {
       throw new Error("The selected edition does not belong to this product.");
@@ -126,9 +118,9 @@ export async function createProductVariantForEditionsService(
     ),
   );
   if (clashes.length > 0) {
-    const names = clashes.map((edition) => edition?.name).filter(Boolean);
+    const names = clashes.map((edition) => edition?.name ?? "the main product");
     throw new Error(
-      names.length > 0
+      editions.length > 0
         ? `A variant with this color, size, and material already exists for: ${names.join(", ")}.`
         : "A variant with this color, size, and material already exists for this product.",
     );
@@ -171,11 +163,11 @@ export async function updateProductVariantService(
   if (input.edition_id !== undefined) {
     const productId = input.product_id ?? existing.product_id;
     const editions = await getProductEditionsByProductId(productId);
-    if (input.edition_id === null) {
-      if (editions.length > 0) {
-        throw new Error("This product has editions. Choose an edition for the variant.");
-      }
-    } else if (!editions.some((edition) => edition.id === input.edition_id)) {
+    // NULL moves the variant to the main product, which is always allowed.
+    if (
+      input.edition_id !== null &&
+      !editions.some((edition) => edition.id === input.edition_id)
+    ) {
       throw new Error("The selected edition does not belong to this product.");
     }
   }

@@ -22,12 +22,15 @@ import {
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
+import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
 import type { ProductEdition } from "@/types/product"
 
 interface CreateVariantFormProps {
   productId: string
   productPrice: number
-  /** Product editions; when present the admin must pick at least one. */
+  /** Name of the main product choice (shown when the product has editions). */
+  mainLabel?: string
+  /** Product editions; when present the admin picks the main product and/or editions. */
   editions?: ProductEdition[]
   onVariantCreated?: () => void
 }
@@ -40,17 +43,26 @@ const ALPHABETIC_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
 export function CreateVariantForm({
   productId,
   productPrice,
+  mainLabel,
   editions = [],
   onVariantCreated,
 }: CreateVariantFormProps) {
   const router = useRouter()
   const hasEditions = editions.length > 0
-  const [pickedEditionIds, setPickedEditionIds] = useState<string[]>([])
-  // Only ids of current editions count; a single edition is always selected.
-  const selectedEditionIds =
-    editions.length === 1
-      ? [editions[0].id]
-      : pickedEditionIds.filter((id) => editions.some((edition) => edition.id === id))
+  // Choices: the main product (no edition, product price) then each edition.
+  const choices = [
+    { id: MAIN_EDITION_KEY, name: mainEditionLabel(mainLabel), price: productPrice },
+    ...editions.map((edition) => ({
+      id: edition.id,
+      name: edition.name,
+      price: resolveEditionPrice(edition.price, productPrice),
+    })),
+  ]
+  const [pickedEditionIds, setPickedEditionIds] = useState<string[]>([MAIN_EDITION_KEY])
+  // Only ids of current choices count.
+  const selectedEditionIds = pickedEditionIds.filter((id) =>
+    choices.some((choice) => choice.id === id),
+  )
   const [isOpen, setIsOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
@@ -83,13 +95,12 @@ export function CreateVariantForm({
     setQuantityStock("")
     setSkuVariant("")
     setPriceOverride("")
-    setPickedEditionIds([])
+    setPickedEditionIds([MAIN_EDITION_KEY])
     clearImage()
     setErrors({})
   }
 
   const toggleEdition = (editionId: string) => {
-    if (editions.length === 1) return
     setPickedEditionIds((current) =>
       current.includes(editionId)
         ? current.filter((id) => id !== editionId)
@@ -98,15 +109,15 @@ export function CreateVariantForm({
     setErrors((current) => ({ ...current, edition_id: undefined }))
   }
 
-  const selectedEditions = editions.filter((edition) =>
-    selectedEditionIds.includes(edition.id),
+  const selectedChoices = choices.filter((choice) =>
+    selectedEditionIds.includes(choice.id),
   )
   // Price shown as the fallback hint for "Price Override".
   const fallbackPriceLabel =
-    selectedEditions.length === 1
-      ? formatPrice(resolveEditionPrice(selectedEditions[0].price, productPrice))
-      : selectedEditions.length > 1
-        ? "each edition's price"
+    selectedChoices.length === 1
+      ? formatPrice(selectedChoices[0].price)
+      : selectedChoices.length > 1
+        ? "each choice's price"
         : formatPrice(productPrice)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -142,14 +153,14 @@ export function CreateVariantForm({
       }
 
       if (hasEditions && selectedEditionIds.length === 0) {
-        fieldErrors.edition_id = "Choose at least one edition"
+        fieldErrors.edition_id = "Choose at least one option"
       }
       setErrors(fieldErrors)
       return
     }
 
     if (hasEditions && selectedEditionIds.length === 0) {
-      setErrors({ edition_id: "Choose at least one edition" })
+      setErrors({ edition_id: "Choose at least one option" })
       return
     }
 
@@ -168,8 +179,10 @@ export function CreateVariantForm({
       formData.set("quantity_stock", parsed.data.quantity_stock.toString())
       formData.set("sku_variant", parsed.data.sku_variant ?? "")
       formData.set("price_override", parsed.data.price_override?.toString() ?? "")
-      for (const editionId of selectedEditionIds) {
-        formData.append("edition_ids", editionId)
+      if (hasEditions) {
+        for (const editionId of selectedEditionIds) {
+          formData.append("edition_ids", editionId)
+        }
       }
       if (imageFile && imageFile.size > 0) {
         formData.set("image", imageFile)
@@ -183,11 +196,11 @@ export function CreateVariantForm({
         return
       }
 
-      const createdCount = Math.max(1, selectedEditionIds.length)
+      const createdCount = hasEditions ? Math.max(1, selectedEditionIds.length) : 1
       resetForm()
       setIsOpen(false)
       toast.success(
-        createdCount > 1 ? `${createdCount} variants created (one per edition)` : "Variant created",
+        createdCount > 1 ? `${createdCount} variants created (one per choice)` : "Variant created",
       )
       router.refresh()
 
@@ -244,14 +257,14 @@ export function CreateVariantForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Editions: one variant row is created per selected edition */}
+          {/* Main product + editions: one variant row per selected choice */}
           {hasEditions && (
             <div className="space-y-2">
               <Label>
-                Editions <span className="text-destructive">*</span>
+                Sold as <span className="text-destructive">*</span>
               </Label>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Editions">
-                {editions.map((edition) => {
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Sold as">
+                {choices.map((edition) => {
                   const isSelected = selectedEditionIds.includes(edition.id)
                   return (
                     <button
@@ -266,17 +279,25 @@ export function CreateVariantForm({
                           : "border-border hover:border-primary/50",
                       )}
                     >
-                      <span className="block font-medium">{edition.name}</span>
+                      <span className="block font-medium">
+                        {edition.name}
+                        {edition.id === MAIN_EDITION_KEY && (
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            (main)
+                          </span>
+                        )}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
-                        {formatPrice(resolveEditionPrice(edition.price, productPrice))}
+                        {formatPrice(edition.price)}
                       </span>
                     </button>
                   )
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                Pick one or more. Each selected edition gets its own variant with its own
-                stock. With several editions, the SKU gets the edition as a suffix.
+                Pick one or more. Each selected choice gets its own variant with its own
+                stock. The main product keeps the SKU as typed; with several choices,
+                each edition&apos;s SKU gets the edition as a suffix.
               </p>
               {errors.edition_id && (
                 <p className="text-xs text-destructive">{errors.edition_id}</p>
@@ -558,7 +579,7 @@ export function CreateVariantForm({
             />
             <p className="text-xs text-muted-foreground">
               {hasEditions
-                ? `Leave empty to use the edition price (${fallbackPriceLabel})`
+                ? `Leave empty to use the price of the choice (${fallbackPriceLabel})`
                 : `Leave empty to use base product price (${formatPrice(productPrice)})`}
             </p>
             {errors.price_override && (
@@ -592,7 +613,7 @@ export function CreateVariantForm({
             />
             <p className="text-xs text-muted-foreground">
               Optional. Assigned to this variant in the product gallery
-              {selectedEditionIds.length > 1 ? " (linked to the first selected edition)" : ""}. Max{" "}
+              {selectedEditionIds.length > 1 ? " (linked to the first selected choice)" : ""}. Max{" "}
               {MAX_SERVER_ACTION_UPLOAD_LABEL}.
             </p>
             {imagePreviewUrl && (

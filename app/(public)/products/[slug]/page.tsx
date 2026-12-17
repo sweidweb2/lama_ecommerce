@@ -19,9 +19,13 @@ import { ProductQA } from '@/components/(public)/products/product_details/Produc
 import { ProductRelated } from '@/components/(public)/products/product_details/ProductRelated'
 import { ProductMetadata } from '@/components/(public)/products/product_details/ProductMetadata'
 import { ProductViewTracker } from '@/components/(public)/products/product_details/ProductViewTracker'
+import { buildStorefrontChoices } from '@/lib/products/main-edition'
 import type { ProductEdition, ProductVariant } from '@/types/product'
 
-/** First edition that can be bought (in stock, else with variants, else first). */
+/**
+ * First choice that can be bought (in stock, else with variants, else first).
+ * Choices are in display order, so the main product wins when it is in stock.
+ */
 function pickInitialEdition(
   editions: ProductEdition[],
   variants: ProductVariant[],
@@ -87,7 +91,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   }
 
   // Parallelize remaining PDP data so loading.tsx covers the full wait
-  const [user, realVariants, editions, relatedProducts, reviews, questions, canReview] =
+  const [user, realVariants, productEditions, relatedProducts, reviews, questions, canReview] =
     await Promise.all([
       getCurrentAuthUserFromComponent(),
       getProductVariantsByProductIdService(product.id),
@@ -113,7 +117,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   const brand = product.brand ?? undefined
   const images = product.images || []
   
-  const variants: ProductVariant[] = realVariants.map((variant) => ({
+  const productVariants: ProductVariant[] = realVariants.map((variant) => ({
     id: variant.id,
     product_id: variant.product_id,
     edition_id: variant.edition_id ?? null,
@@ -125,6 +129,13 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
     price_override: variant.price_override,
     created_at: variant.created_at,
   }))
+
+  // The main product is a choice of its own beside the editions.
+  const { choices: editions, variants } = buildStorefrontChoices(
+    product,
+    productEditions,
+    productVariants,
+  )
 
   const initialEditionId = pickInitialEdition(editions, variants)
 
