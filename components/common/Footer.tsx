@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { createLeadAction } from '@/actions/lead'
 import { toast } from 'sonner'
 
-// Light logo used only in navbar/footer; site favicon stays /aviora-logo.png
+// Light logo used only in navbar/footer; site favicon is /aviora-favicon-round.png
 const LOGO_LIGHT = '/aviora-logo-nav-footer-light.png'
 
 export function Footer() {
