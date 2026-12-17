@@ -293,6 +293,52 @@ export async function getAdminOrderDetails(
  * When status → shipped and no shipment exists yet, requires carrier + tracking
  * and creates a shipments row (rolls back status if insert fails).
  */
+/** Orders that reached the customer (or came back): never deleted. */
+const FULFILLED_ORDER_STATUSES: Order["status"][] = [
+  "shipped",
+  "delivered",
+  "returned",
+];
+
+type OrderAmounts = {
+  subtotal?: number | null;
+  shipping_fee?: number | null;
+  discount?: number | null;
+  total?: number | null;
+};
+
+/**
+ * Check an admin amount edit against the stored order. Returns an error
+ * message, or null when the resulting amounts are consistent.
+ */
+export function validateOrderAmounts(
+  existing: OrderAmounts,
+  input: OrderAmounts,
+): string | null {
+  const touched = (["subtotal", "shipping_fee", "discount", "total"] as const).some(
+    (key) => input[key] !== undefined,
+  );
+  if (!touched) return null;
+
+  const pick = (key: keyof OrderAmounts) =>
+    Number((input[key] !== undefined ? input[key] : existing[key]) ?? 0);
+  const subtotal = pick("subtotal");
+  const shipping = pick("shipping_fee");
+  const discount = pick("discount");
+
+  if (discount > subtotal + shipping) {
+    return "Discount cannot be more than subtotal plus shipping fee";
+  }
+
+  const expected = Math.round((subtotal + shipping - discount) * 100) / 100;
+  if (input.total !== undefined && input.total !== null) {
+    if (Math.abs(Number(input.total) - expected) > 0.005) {
+      return `Total must equal subtotal + shipping fee - discount (${expected.toFixed(2)})`;
+    }
+  }
+  return null;
+}
+
 export async function updateOrderService(
   orderId: string,
   input: {
@@ -347,6 +393,13 @@ export async function updateOrderService(
     const existing = await getOrderByIdForAdmin(orderId);
     if (!existing) {
       return { success: false, error: "Order not found" };
+    }
+
+    // Amounts must stay consistent: total = subtotal + shipping fee - discount.
+    // (The database enforces the same rule.)
+    const amountsError = validateOrderAmounts(existing, input);
+    if (amountsError) {
+      return { success: false, error: amountsError };
     }
 
     if (
@@ -468,6 +521,14 @@ export async function deleteOrderService(
     const order = await getOrderByIdForAdmin(orderId);
     if (!order) {
       return { success: false, error: "Order not found" };
+    }
+
+    // Fulfilled orders are part of the sales history and can't be deleted.
+    if (FULFILLED_ORDER_STATUSES.includes(order.status)) {
+      return {
+        success: false,
+        error: `Cannot delete order in status "${order.status}". Fulfilled orders are kept for your records.`,
+      };
     }
 
     if (!order.stock_restored) {

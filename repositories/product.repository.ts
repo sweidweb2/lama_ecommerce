@@ -70,6 +70,17 @@ const PRODUCT_DETAIL_SELECT =
 const PRODUCT_LIST_SELECT =
   "id, name, slug, description, price, sku, brand_id, category_id, is_active, is_featured, is_trending, created_at, updated_at, brand:brands(id, name, slug), category:categories(id, name, slug), images:product_images(id, url_image, is_primary), stats:product_stats(views_count, add_to_cart_count, purchase_count)";
 
+/**
+ * Computed columns (SQL functions on products, see the business-rules migration):
+ * - is_sellable: product active and its category (if any) active
+ * - has_out_of_stock: no variants, or a variant at 0
+ * - has_low_stock: a variant within LOW_STOCK_MIN..LOW_STOCK_MAX
+ */
+// Typed as a boolean column: the generated DB types don't list computed columns.
+const SELLABLE_COLUMN = "is_sellable" as "is_active";
+const OUT_OF_STOCK_COLUMN = "has_out_of_stock" as "is_active";
+const LOW_STOCK_COLUMN = "has_low_stock" as "is_active";
+
 /** Minimal options for admin dropdowns (reviews, Q&A, etc.). */
 const PRODUCT_OPTION_SELECT = "id, name";
 
@@ -208,12 +219,10 @@ export async function getAdminProductsPage(
   try {
     const supabase = await createSupabaseServerComponentClient();
 
-    // Stock filter: inner-join variants in the same query instead of loading
-    // every matching product id and sending them back as a huge `id=in.(...)`.
+    // Stock filter via computed columns, so products with no variants count
+    // as out of stock and no id list is sent back.
     const stockFilter = stock === "low" || stock === "out" ? stock : null;
-    const listSelect = stockFilter
-      ? `${PRODUCT_LIST_SELECT}, stock_match:customised_products!inner(id, quantity_stock)`
-      : PRODUCT_LIST_SELECT;
+    const listSelect = PRODUCT_LIST_SELECT;
 
     const buildQuery = () => {
       let query = supabase
@@ -237,11 +246,9 @@ export async function getAdminProductsPage(
         query = query.eq("is_active", params.isActive);
       }
       if (stockFilter === "out") {
-        query = query.eq("stock_match.quantity_stock", 0);
+        query = query.eq(OUT_OF_STOCK_COLUMN, true);
       } else if (stockFilter === "low") {
-        query = query
-          .gte("stock_match.quantity_stock", LOW_STOCK_MIN)
-          .lte("stock_match.quantity_stock", LOW_STOCK_MAX);
+        query = query.eq(LOW_STOCK_COLUMN, true);
       }
       return query;
     };
@@ -272,14 +279,7 @@ export async function getAdminProductsPage(
     }
 
     return {
-      products: ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
-        (row) => {
-          // Drop the join-only stock_match field before returning.
-          const product = { ...row };
-          delete product.stock_match;
-          return product as unknown as ProductWithRelations;
-        },
-      ),
+      products: (data ?? []) as unknown as ProductWithRelations[],
       totalCount,
       page,
       pageSize,
@@ -401,7 +401,9 @@ export async function getProducts(
     let query = supabase
       .from("products")
       .select(PRODUCT_LIST_SELECT, { count: "exact" })
-      .eq("is_active", true);
+      .eq("is_active", true)
+      // Hide products whose category is inactive (computed column, see migration).
+      .eq(SELLABLE_COLUMN, true);
 
     if (matchingProductIds) {
       query = query.in("id", matchingProductIds);
@@ -593,6 +595,7 @@ export async function getAdminProductStockFlags(
       return result;
     }
 
+    const withVariants = new Set<string>();
     for (const row of variantRows ?? []) {
       const { product_id, quantity_stock } = row as {
         product_id: string;
@@ -600,13 +603,19 @@ export async function getAdminProductStockFlags(
       };
       const flags = result[product_id];
       if (!flags) continue;
-      if (quantity_stock === 0) flags.hasOutOfStock = true;
+      withVariants.add(product_id);
+      if (quantity_stock <= 0) flags.hasOutOfStock = true;
       if (
         quantity_stock >= LOW_STOCK_MIN &&
         quantity_stock <= LOW_STOCK_MAX
       ) {
         flags.hasLowStock = true;
       }
+    }
+
+    // Same rule as has_out_of_stock(): nothing to sell means out of stock.
+    for (const id of productIds) {
+      if (!withVariants.has(id)) result[id].hasOutOfStock = true;
     }
 
     return result;
@@ -680,6 +689,7 @@ export async function getProductPriceBounds(): Promise<{
         .from("products")
         .select("min_effective_price")
         .eq("is_active", true)
+        .eq(SELLABLE_COLUMN, true)
         .order("min_effective_price", { ascending: true })
         .limit(1)
         .maybeSingle(),
@@ -687,6 +697,7 @@ export async function getProductPriceBounds(): Promise<{
         .from("products")
         .select("max_effective_price")
         .eq("is_active", true)
+        .eq(SELLABLE_COLUMN, true)
         .order("max_effective_price", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -804,6 +815,7 @@ export async function getProductBySlug(
       .select(PRODUCT_DETAIL_SELECT)
       .eq("slug", slug)
       .eq("is_active", true)
+      .eq(SELLABLE_COLUMN, true)
       .single();
 
     if (error) {

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { ShoppingCart, Heart } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { getColorSwatch } from '@/lib/constants/color-palette'
+import { getColorDisplayName, isLightColor } from '@/lib/colors/color-match'
 import { useProductVariant } from './ProductVariantProvider'
 import { addItemToCartAction } from '@/actions/cart'
 import { toggleWishlistAction } from '@/actions/wishlist'
@@ -18,61 +20,6 @@ import type { ProductVariant } from '@/types/product'
 interface ProductCustomizationProps {
   productId: string
   variants: ProductVariant[]
-}
-
-// Color mapping for visual color swatches
-const COLOR_MAP: Record<string, string> = {
-  'Red': '#EF4444',
-  'Blue': '#3B82F6',
-  'Green': '#10B981',
-  'Yellow': '#F59E0B',
-  'Black': '#000000',
-  'White': '#FFFFFF',
-  'Gray': '#6B7280',
-  'Grey': '#6B7280',
-  'Purple': '#8B5CF6',
-  'Pink': '#EC4899',
-  'Orange': '#F97316',
-  'Brown': '#92400E',
-  'Navy': '#1E3A8A',
-  'Beige': '#F5F5DC',
-  'Tan': '#D2B48C',
-}
-
-// Helper function to check if a hex color is light
-function isLightHexColor(hex: string): boolean {
-  try {
-    // Remove # if present
-    let cleanHex = hex.replace('#', '')
-    
-    // Handle 3-character hex codes (e.g., #FFF -> #FFFFFF)
-    if (cleanHex.length === 3) {
-      cleanHex = cleanHex.split('').map(char => char + char).join('')
-    }
-    
-    // Validate hex code length
-    if (cleanHex.length !== 6) {
-      return false
-    }
-    
-    // Parse RGB values
-    const r = parseInt(cleanHex.substring(0, 2), 16)
-    const g = parseInt(cleanHex.substring(2, 4), 16)
-    const b = parseInt(cleanHex.substring(4, 6), 16)
-    
-    // Validate parsed values
-    if (isNaN(r) || isNaN(g) || isNaN(b)) {
-      return false
-    }
-    
-    // Calculate luminance (using relative luminance formula)
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-    
-    // Consider light if luminance is greater than 0.5
-    return luminance > 0.5
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -425,13 +372,12 @@ export function ProductCustomization({
             {colors.map((color) => {
               const isAvailable = isOptionAvailable('color', color)
               const isSelected = selectedColor === color
-              // Check if color is already a hex code, otherwise look it up in COLOR_MAP
-              const colorHex = color.startsWith('#') 
-                ? color 
-                : (COLOR_MAP[color] || '#6B7280')
-              const isLightColor = color === 'White' || color === 'Beige' || color === 'Yellow' || 
-                (color.startsWith('#') && isLightHexColor(color))
-              
+              // Stored value stays the HEX (used for matching + the swatch);
+              // shoppers see a name from the internal color dictionary.
+              const colorHex = getColorSwatch(color)
+              const colorName = getColorDisplayName(color)
+              const isLight = isLightColor(colorHex)
+
               return (
                 <button
                   key={color}
@@ -446,18 +392,18 @@ export function ProductCustomization({
                     !isAvailable && "opacity-50 cursor-not-allowed"
                   )}
                   style={{ backgroundColor: colorHex }}
-                  aria-label={`Select color ${color}`}
-                  title={color.startsWith('#') ? color : color}
+                  aria-label={`Select color ${colorName}`}
+                  title={colorName}
                 >
                   {isSelected && (
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className={cn(
                         "w-5 h-5 rounded-full border-2",
-                        isLightColor ? "border-gray-800" : "border-white"
+                        isLight ? "border-gray-800" : "border-white"
                       )}>
                         <div className={cn(
                           "w-full h-full rounded-full",
-                          isLightColor ? "bg-gray-800" : "bg-white"
+                          isLight ? "bg-gray-800" : "bg-white"
                         )} />
                       </div>
                     </div>
@@ -475,7 +421,7 @@ export function ProductCustomization({
             <p className="text-sm text-destructive font-medium">Please select a color</p>
           )}
           {selectedColor && !showColorAlert && (
-            <p className="text-sm text-muted-foreground">Selected: {selectedColor}</p>
+            <p className="text-sm text-muted-foreground">Selected: {getColorDisplayName(selectedColor)}</p>
           )}
         </div>
       )}

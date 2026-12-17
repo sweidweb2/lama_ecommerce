@@ -144,4 +144,37 @@ describe("order.service admin authz", () => {
     expect(updateOrder).not.toHaveBeenCalled();
     expect(deleteOrderAdmin).not.toHaveBeenCalled();
   });
+
+  it("deleteOrderService refuses fulfilled orders (kept for records)", async () => {
+    getCurrentUserProfile.mockResolvedValue(adminProfile);
+    for (const status of ["shipped", "delivered", "returned"]) {
+      getOrderByIdForAdmin.mockResolvedValue({
+        id: "order-1",
+        stock_restored: status === "returned",
+        status,
+      });
+      const { deleteOrderService } = await import("@/services/order.service");
+      const result = await deleteOrderService("order-1");
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/Fulfilled orders are kept/);
+    }
+    expect(deleteOrderAdmin).not.toHaveBeenCalled();
+  });
+
+  it("updateOrderService rejects inconsistent amounts before calling the database", async () => {
+    getCurrentUserProfile.mockResolvedValue(adminProfile);
+    getOrderByIdForAdmin.mockResolvedValue({
+      id: "order-1",
+      status: "pending",
+      subtotal: 20,
+      shipping_fee: 4,
+      discount: 0,
+      total: 24,
+    });
+    const { updateOrderService } = await import("@/services/order.service");
+    const result = await updateOrderService("order-1", { total: 10 });
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/Total must equal/);
+    expect(updateOrder).not.toHaveBeenCalled();
+  });
 });

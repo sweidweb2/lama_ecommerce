@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LOW_STOCK_MAX, LOW_STOCK_MIN } from "@/lib/admin/metric-definitions";
 
 /**
  * Chainable fake of the Supabase query builder. Records every call and
@@ -13,7 +12,7 @@ function makeBuilder() {
   const log: Call[] = [];
   calls.push(log);
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "order", "range", "eq", "gte", "lte", "in"]) {
+  for (const method of ["select", "order", "range", "eq", "neq", "gte", "lte", "in", "or", "ilike"]) {
     builder[method] = (...args: unknown[]) => {
       log.push({ method, args });
       return builder;
@@ -54,45 +53,45 @@ describe("admin product repository queries", () => {
     expect(calls[1].find((c) => c.method === "range")?.args).toEqual([1000, 1999]);
   });
 
-  it("out-of-stock filter uses an inner join, not an id list", async () => {
-    responses.push({
-      data: [{ id: "a", name: "A", stock_match: [{ id: "v", quantity_stock: 0 }] }],
-      error: null,
-      count: 1,
-    });
+  it("out-of-stock filter uses the has_out_of_stock computed column", async () => {
+    responses.push({ data: [{ id: "a", name: "A" }], error: null, count: 1 });
 
     const { getAdminProductsPage } = await import("@/repositories/product.repository");
     const result = await getAdminProductsPage({ stock: "out" });
 
     const log = calls[0];
-    expect(String(log.find((c) => c.method === "select")?.args[0])).toContain(
-      "stock_match:customised_products!inner(id, quantity_stock)",
-    );
-    expect(log).toContainEqual({ method: "eq", args: ["stock_match.quantity_stock", 0] });
+    expect(log).toContainEqual({ method: "eq", args: ["has_out_of_stock", true] });
     expect(log.some((c) => c.method === "in")).toBe(false);
     expect(result.totalCount).toBe(1);
-    expect(result.products[0]).not.toHaveProperty("stock_match");
   });
 
-  it("low-stock filter bounds the joined variant stock", async () => {
+  it("low-stock filter uses the has_low_stock computed column", async () => {
     responses.push({ data: [], error: null, count: 0 });
 
     const { getAdminProductsPage } = await import("@/repositories/product.repository");
     await getAdminProductsPage({ stock: "low" });
 
-    const log = calls[0];
-    expect(log).toContainEqual({ method: "gte", args: ["stock_match.quantity_stock", LOW_STOCK_MIN] });
-    expect(log).toContainEqual({ method: "lte", args: ["stock_match.quantity_stock", LOW_STOCK_MAX] });
+    expect(calls[0]).toContainEqual({ method: "eq", args: ["has_low_stock", true] });
   });
 
-  it("no stock filter keeps the plain list select", async () => {
+  it("no stock filter adds no stock condition", async () => {
     responses.push({ data: [], error: null, count: 0 });
 
     const { getAdminProductsPage } = await import("@/repositories/product.repository");
     await getAdminProductsPage({});
 
-    expect(String(calls[0].find((c) => c.method === "select")?.args[0])).not.toContain(
-      "stock_match",
-    );
+    const columns = calls[0].filter((c) => c.method === "eq").map((c) => c.args[0]);
+    expect(columns).not.toContain("has_out_of_stock");
+    expect(columns).not.toContain("has_low_stock");
+  });
+
+  it("storefront list only returns sellable products", async () => {
+    responses.push({ data: [], error: null, count: 0 });
+
+    const { getProducts } = await import("@/repositories/product.repository");
+    await getProducts({ page: 1, pageSize: 12 });
+
+    const log = calls.find((l) => l.some((c) => c.method === "select"))!;
+    expect(log).toContainEqual({ method: "eq", args: ["is_sellable", true] });
   });
 });

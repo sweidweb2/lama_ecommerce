@@ -8,6 +8,13 @@ const promoCodeBaseObjectSchema = z.object({
   discount_value: z.number().nonnegative(),
   expires_at: z.string().max(100).nullable().optional(),
   max_uses: z.number().int().min(1).nullable().optional(),
+  /** Max orders per customer (by account, or email for guests). null = unlimited. */
+  max_uses_per_customer: z
+    .number()
+    .int()
+    .min(1, "Uses per customer must be at least 1")
+    .nullable()
+    .optional(),
   is_active: z.boolean().optional().default(true),
 });
 

@@ -1,3 +1,4 @@
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   createSupabaseServerActionClient,
   createSupabaseServerComponentClient,
@@ -544,5 +545,31 @@ export async function deleteReview(
       error:
         error instanceof Error ? error.message : "Unexpected error occurred",
     };
+  }
+}
+
+/**
+ * True when the user has a delivered order containing this product
+ * (reviews are limited to customers who received it). Service role: the
+ * same rule is enforced by the reviews insert policy.
+ */
+export async function hasReceivedProduct(
+  userId: string,
+  productId: string,
+): Promise<boolean> {
+  try {
+    const supabase = createSupabaseAdminClient();
+    const { data, error } = await supabase.rpc("has_received_product", {
+      p_user_id: userId,
+      p_product_id: productId,
+    });
+    if (error) {
+      console.error("Error checking review eligibility:", error);
+      return false;
+    }
+    return data === true;
+  } catch (error) {
+    console.error("Unexpected error in hasReceivedProduct:", error);
+    return false;
   }
 }

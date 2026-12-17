@@ -1,4 +1,7 @@
+import { ZodError } from "zod";
+import { firstZodIssueMessage } from "@/lib/utils/zod-error";
 import {
+  hasReceivedProduct,
   createReview,
   createReviewForAdmin,
   getProductReviews,
@@ -25,6 +28,17 @@ export type {
   ListReviewsForAdminParams,
   ListReviewsForAdminResult,
 };
+
+export const REVIEW_NEEDS_DELIVERY_MESSAGE =
+  "You can review this product once an order containing it has been delivered.";
+
+/** Whether this customer may review the product (has a delivered order with it). */
+export async function canUserReviewProductService(
+  userId: string,
+  productId: string,
+): Promise<boolean> {
+  return hasReceivedProduct(userId, productId);
+}
 
 /**
  * Create a review for a product.
@@ -53,16 +67,20 @@ export async function createReviewService(
       comment: input.comment ?? "",
     });
 
+    // Only customers who received the product can review it (also enforced
+    // by the reviews insert policy).
+    if (!(await hasReceivedProduct(userId, validated.product_id))) {
+      return { success: false, error: REVIEW_NEEDS_DELIVERY_MESSAGE };
+    }
+
     // Call repository to create the review
     return await createReview(userId, validated);
   } catch (error) {
-    // Handle Zod validation errors
-    if (error instanceof Error && error.name === "ZodError") {
-      const zodError = error as any;
-      const firstError = zodError.errors?.[0];
+    // Zod validation errors: show the first issue to the user
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: firstError?.message || "Invalid review data",
+        error: firstZodIssueMessage(error) ?? "Invalid review data",
       };
     }
 
@@ -141,12 +159,11 @@ export async function createReviewForAdminService(input: {
       review_status: validated.review_status,
     });
   } catch (error) {
-    if (error instanceof Error && error.name === "ZodError") {
-      const zodError = error as any;
-      const firstError = zodError.errors?.[0];
+    // Zod validation errors: show the first issue to the user
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: firstError?.message || "Invalid review data",
+        error: firstZodIssueMessage(error) ?? "Invalid review data",
       };
     }
 
@@ -184,13 +201,11 @@ export async function updateReviewService(
     // Call repository to update the review
     return await updateReview(reviewId, validated);
   } catch (error) {
-    // Handle Zod validation errors
-    if (error instanceof Error && error.name === "ZodError") {
-      const zodError = error as any;
-      const firstError = zodError.errors?.[0];
+    // Zod validation errors: show the first issue to the user
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: firstError?.message || "Invalid review data",
+        error: firstZodIssueMessage(error) ?? "Invalid review data",
       };
     }
 

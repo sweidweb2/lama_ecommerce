@@ -22,6 +22,7 @@ import {
   type RequestPasswordResetInput,
 } from "@/lib/validators/auth/auth";
 import { ROUTES } from "@/lib/constants/routes";
+import { EMAIL_CHANGE_FLOW } from "@/lib/auth/login-banner";
 import type { ProfileRole } from "@/types/user";
 
 const ACCOUNT_INACTIVE_ERROR =
@@ -269,7 +270,9 @@ export async function changeEmailService(input: {
     }
 
     const next = input.nextPath ?? ROUTES.ACCOUNT;
-    const redirectTo = `${input.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}`;
+    // flow=email_change lets the callback explain a link opened in another
+    // browser (the change still happens; only the sign-in there fails).
+    const redirectTo = `${input.origin}${ROUTES.CALLBACK}?next=${encodeURIComponent(next)}&flow=${EMAIL_CHANGE_FLOW}`;
     const { error: updateError } = await repoUpdateEmail(newEmail, redirectTo);
 
     if (updateError) {

@@ -30,9 +30,9 @@ export interface ForceDeletePreview {
   blocking_orders: ForceDeleteBlockingOrder[];
   /** Closed orders containing the item. */
   orders_affected: number;
-  /** Closed orders that only contain the item: deleted with payment + shipment. */
+  /** Always 0: orders are never deleted (kept for API compatibility). */
   orders_to_delete: number;
-  /** Closed orders that keep other items: removed lines are recorded, amounts unchanged. */
+  /** Closed orders that contain the item: kept, lines detached + noted. */
   orders_to_annotate: number;
   order_lines: number;
   cart_items: number;
@@ -56,7 +56,7 @@ export interface ForceDeleteResult {
   image_urls: string[];
 }
 
-/** A line removed from a surviving order by a force delete. */
+/** Note that a product in an order was force-deleted from the catalog. */
 export interface OrderDeletedItem {
   id: string;
   order_id: string;

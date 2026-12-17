@@ -23,6 +23,7 @@ export type CreatePromoCodePayload = {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer?: number | null;
   is_active: boolean;
 };
 
@@ -50,6 +51,7 @@ export async function createPromoCodeAction(payload: CreatePromoCodePayload) {
     discount_value: parsed.data.discount_value,
     expires_at: parsed.data.expires_at ?? null,
     max_uses: parsed.data.max_uses ?? null,
+    max_uses_per_customer: parsed.data.max_uses_per_customer ?? null,
     is_active: parsed.data.is_active ?? true,
   });
 
@@ -68,6 +70,7 @@ export type UpdatePromoCodePayload = {
   discount_value: number | null;
   expires_at: string | null;
   max_uses: number | null;
+  max_uses_per_customer?: number | null;
   is_active: boolean;
 };
 
@@ -97,6 +100,7 @@ export async function updatePromoCodeAction(payload: UpdatePromoCodePayload) {
     discount_value: parsed.data.discount_value,
     expires_at: parsed.data.expires_at ?? null,
     max_uses: parsed.data.max_uses ?? null,
+    max_uses_per_customer: parsed.data.max_uses_per_customer ?? null,
     is_active: parsed.data.is_active ?? true,
   });
 

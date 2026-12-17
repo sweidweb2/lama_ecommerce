@@ -1,3 +1,5 @@
+import { colorNameToHex } from "@/lib/colors/color-match";
+
 /**
  * Shared storefront / admin color labels keyed by uppercase hex.
  * DB stores uppercase hex; palette names are display / legacy aliases.
@@ -102,5 +104,6 @@ export function getColorSwatch(color: string): string {
   const trimmed = color.trim();
   if (trimmed.startsWith("#")) return trimmed;
   const byName = NAME_TO_HEX.get(trimmed.toLowerCase());
-  return byName ?? "#6B7280";
+  // Legacy text values (e.g. "Tan", "Grey") fall back to the color dictionary.
+  return byName ?? colorNameToHex(trimmed) ?? "#6B7280";
 }

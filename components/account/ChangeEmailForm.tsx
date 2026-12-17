@@ -68,7 +68,7 @@ export function ChangeEmailForm({ onSuccess }: ChangeEmailFormProps) {
     }
 
     toast.success("Check your inbox", {
-      description: `We sent a confirmation link to ${data.newEmail.trim()}. Your login email changes after you confirm it.`,
+      description: `We sent a confirmation link to ${data.newEmail.trim()}. Your login email changes after you confirm it. If you also get a link at your current email, confirm that one too.`,
       duration: CONFIRMATION_TOAST_MS,
     });
     form.reset();
