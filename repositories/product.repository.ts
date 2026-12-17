@@ -170,6 +170,41 @@ export async function getAdminProducts(): Promise<ProductWithRelations[]> {
 
 export type AdminProductOption = { id: string; name: string };
 
+/** Max results for admin product look-ups (searchable dropdowns). */
+const ADMIN_PRODUCT_SEARCH_LIMIT = 20;
+
+/**
+ * Products whose name matches `query` (all when empty), first
+ * ADMIN_PRODUCT_SEARCH_LIMIT by name. Backs searchable admin dropdowns so a
+ * page never has to load every product up front.
+ */
+export async function searchAdminProductOptions(
+  query: string,
+): Promise<AdminProductOption[]> {
+  try {
+    const supabase = await createSupabaseServerComponentClient();
+    let request = supabase
+      .from("products")
+      .select(PRODUCT_OPTION_SELECT)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(ADMIN_PRODUCT_SEARCH_LIMIT);
+
+    const term = sanitizeSearchTerm(query);
+    if (term) request = request.ilike("name", `%${term}%`);
+
+    const { data, error } = await request;
+    if (error) {
+      console.error("Error searching admin product options:", error);
+      return [];
+    }
+    return (data ?? []) as AdminProductOption[];
+  } catch (error) {
+    console.error("Unexpected error in searchAdminProductOptions:", error);
+    return [];
+  }
+}
+
 /**
  * Lightweight product id/name list for admin selects (reviews, Q&A, etc.).
  */

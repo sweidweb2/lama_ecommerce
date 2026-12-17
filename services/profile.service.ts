@@ -92,6 +92,29 @@ export async function getProfilesForAdmin(): Promise<AdminProfileRow[]> {
   return getAllProfilesForAdmin();
 }
 
+/** Max results for admin user look-ups (searchable dropdowns). */
+const ADMIN_USER_SEARCH_LIMIT = 20;
+
+/**
+ * Users matching a search (name or email), as dropdown options keyed by
+ * auth user id. Backs searchable admin dropdowns.
+ */
+export async function searchAdminUserOptionsService(
+  query: string,
+): Promise<Array<{ id: string; name: string }>> {
+  const { items } = await listProfilesForAdminService({
+    page: 1,
+    pageSize: ADMIN_USER_SEARCH_LIMIT,
+    query: query.trim() || undefined,
+  });
+  return items
+    .filter((row) => Boolean(row.user_id))
+    .map((row) => ({
+      id: row.user_id as string,
+      name: row.full_name ?? row.email ?? "Unknown",
+    }));
+}
+
 /**
  * Paginated profiles with email for admin users table.
  */

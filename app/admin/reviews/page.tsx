@@ -7,8 +7,6 @@ import {
   getAdminReviewStatsService,
   type AdminReviewStats,
 } from "@/services/review.service"
-import { getAdminProductOptionsService } from "@/services/product.service"
-import { getProfilesForAdmin } from "@/services/profile.service"
 import {
   ADMIN_REVIEWS_PAGE_SIZE,
   parseAdminReviewsListParams,
@@ -35,18 +33,15 @@ export default async function ReviewsPage({ searchParams }: ReviewsPageProps) {
     rejected: 0,
     avgRating: "0.0",
   }
-  let products: { id: string; name: string }[] = []
-  let profiles: { id: string; name: string }[] = []
   let error: string | null = null
 
   try {
-    const [listResult, statsResult, productsData, profilesData] =
-      await Promise.all([
-        listReviewsForAdminService(listParams),
-        getAdminReviewStatsService(),
-        getAdminProductOptionsService(),
-        getProfilesForAdmin(),
-      ])
+    // Products and users for "Create review" are searched on demand in the
+    // dialog, so the page no longer loads every product and profile.
+    const [listResult, statsResult] = await Promise.all([
+      listReviewsForAdminService(listParams),
+      getAdminReviewStatsService(),
+    ])
 
     reviews = listResult.items.map((r) => ({
       id: r.id,
@@ -62,13 +57,6 @@ export default async function ReviewsPage({ searchParams }: ReviewsPageProps) {
     }))
     totalCount = listResult.total
     stats = statsResult
-    products = productsData
-    profiles = profilesData
-      .filter((pr) => Boolean(pr.user_id))
-      .map((pr) => ({
-        id: pr.user_id as string,
-        name: pr.full_name ?? pr.email ?? "Unknown",
-      }))
   } catch (e) {
     console.error("Failed to load reviews:", e)
     error = "Failed to load reviews. Make sure you are signed in as an admin."
@@ -84,7 +72,7 @@ export default async function ReviewsPage({ searchParams }: ReviewsPageProps) {
           </p>
         </div>
         <div className="mt-1">
-          <CreateReviewDialog products={products} profiles={profiles} />
+          <CreateReviewDialog />
         </div>
       </div>
 
