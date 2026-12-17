@@ -52,6 +52,8 @@ interface EditProductDialogProps {
   showText?: boolean;
   brands: Brand[];
   categories: Category[];
+  /** True when the product has editions: the price is then the default edition price. */
+  hasEditions?: boolean;
 }
 
 const NONE_VALUE = "__none__";
@@ -61,6 +63,7 @@ export function EditProductDialog({
   showText = false,
   brands = [],
   categories = [],
+  hasEditions = false,
 }: EditProductDialogProps) {
   const router = useRouter();
 
@@ -287,7 +290,8 @@ export function EditProductDialog({
 
             <div className="space-y-2">
               <Label htmlFor={`product-price-${product.id}`}>
-                Price <span className="text-destructive">*</span>
+                {hasEditions ? "Default price" : "Price"}{" "}
+                <span className="text-destructive">*</span>
               </Label>
               <Input
                 id={`product-price-${product.id}`}
@@ -300,6 +304,12 @@ export function EditProductDialog({
                 placeholder="0.00"
                 required
               />
+              {hasEditions && (
+                <p className="text-xs text-muted-foreground">
+                  Used by editions without their own price. Customers see the
+                  edition prices.
+                </p>
+              )}
             </div>
           </div>
 
