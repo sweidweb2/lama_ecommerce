@@ -37,6 +37,7 @@ import {
   shouldShowOrderStatusBanner,
 } from "@/lib/orders/order-display";
 import type { OrderStatus, PaymentStatus } from "@/types/order";
+import { displayColorName } from "@/lib/products/variant-label";
 
 export const metadata = {
   title: "Order Details",
@@ -256,7 +257,7 @@ export default async function OrderDetailsPage({
                         {paginatedItems.map((item) => {
                           const productName = item.product_name_snapshot ?? "N/A";
                           const size = item.size_snapshot ?? "N/A";
-                          const color = item.color_snapshot ?? "N/A";
+                          const color = displayColorName(item.color_snapshot) ?? "N/A";
                           const material = item.material_snapshot ?? "N/A";
                           const priceLabel = formatOrderCurrency(item.price_snapshot);
                           const subtotalLabel = formatOrderCurrency(

@@ -8,6 +8,7 @@ import {
   getProductVariantsByProductId,
   getProductVariantsByProductIds,
   getVariantOrderedQuantity,
+  getTakenVariantSkus,
   type CreateProductVariantInput,
   type UpdateProductVariantInput,
 } from "@/repositories/product_variant.repository";
@@ -15,9 +16,9 @@ import { createProductVariantSchema } from "@/lib/validators/product_variant/cre
 import { updateProductVariantSchema } from "@/lib/validators/product_variant/update";
 import { canonicalizeColorForStorage } from "@/lib/constants/color-palette";
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { getProductEditionsByProductId } from "@/repositories/product_edition.repository";
-import { skuForEdition } from "@/lib/products/edition-sku";
-import { isMainEditionKey } from "@/lib/products/main-edition";
+import { getProductEditionsByProductIdOrThrow } from "@/repositories/product_edition.repository";
+import { editionSkuCodes, skuForEdition } from "@/lib/products/edition-sku";
+import { isMainEditionKey, MAIN_EDITION_KEY } from "@/lib/products/main-edition";
 import type { ProductEdition, ProductVariant } from "@/types/product";
 
 function sameAttrs(
@@ -62,7 +63,7 @@ export async function createProductVariantService(
 ): Promise<ProductVariant | null> {
   await requireAdmin();
 
-  const editions = await getProductEditionsByProductId(input.product_id);
+  const editions = await getProductEditionsByProductIdOrThrow(input.product_id);
   const [edition] = resolveTargetEditions(
     editions,
     input.edition_id ? [input.edition_id] : [],
@@ -88,15 +89,20 @@ export async function createProductVariantService(
  * Create a variant for one or more editions (admin): one row per edition,
  * each with its own stock, SKU and price override. Products without editions
  * get a single row. All rows are inserted in one statement.
+ *
+ * `priceOverrides` gives each choice its own override, keyed by edition id or
+ * MAIN_EDITION_KEY (null = the choice's own price). A choice missing from it
+ * uses `input.price_override`.
  */
 export async function createProductVariantForEditionsService(
   input: z.infer<typeof createProductVariantSchema>,
   editionIds: string[],
+  priceOverrides: Record<string, number | null> = {},
 ): Promise<ProductVariant[]> {
   await requireAdmin();
 
   const [editions, existing] = await Promise.all([
-    getProductEditionsByProductId(input.product_id),
+    getProductEditionsByProductIdOrThrow(input.product_id),
     getProductVariantsByProductId(input.product_id),
   ]);
 
@@ -126,16 +132,38 @@ export async function createProductVariantForEditionsService(
     );
   }
 
-  const rows: CreateProductVariantInput[] = targets.map((edition) => ({
-    product_id: input.product_id,
-    edition_id: edition?.id ?? null,
-    ...attrs,
-    quantity_stock: input.quantity_stock ?? 0,
-    sku_variant: edition
-      ? skuForEdition(input.sku_variant, edition.name, targets.length)
-      : (input.sku_variant ?? null),
-    price_override: input.price_override ?? null,
-  }));
+  const skuCodes = editionSkuCodes(editions);
+  const rows: CreateProductVariantInput[] = targets.map((edition) => {
+    const key = edition?.id ?? MAIN_EDITION_KEY;
+    return {
+      product_id: input.product_id,
+      edition_id: edition?.id ?? null,
+      ...attrs,
+      quantity_stock: input.quantity_stock ?? 0,
+      sku_variant: edition
+        ? skuForEdition(input.sku_variant, edition.name, targets.length, skuCodes.get(edition.id))
+        : (input.sku_variant ?? null),
+      price_override:
+        key in priceOverrides ? priceOverrides[key] : (input.price_override ?? null),
+    };
+  });
+
+  // Name the clashing SKU (and its choice) instead of a generic database error.
+  const skus = rows.map((row) => row.sku_variant).filter((sku): sku is string => Boolean(sku));
+  const taken = new Set(await getTakenVariantSkus(skus));
+  if (taken.size > 0) {
+    const clashes = rows
+      .map((row, index) => ({ sku: row.sku_variant, edition: targets[index] }))
+      .filter((row) => row.sku && taken.has(row.sku))
+      .map((row) =>
+        editions.length > 0
+          ? `"${row.sku}" (${row.edition?.name ?? "the main product"})`
+          : `"${row.sku}"`,
+      );
+    throw new Error(
+      `SKU already used by another variant: ${clashes.join(", ")}. Change the SKU and try again.`,
+    );
+  }
 
   return createProductVariants(rows);
 }
@@ -162,7 +190,7 @@ export async function updateProductVariantService(
 
   if (input.edition_id !== undefined) {
     const productId = input.product_id ?? existing.product_id;
-    const editions = await getProductEditionsByProductId(productId);
+    const editions = await getProductEditionsByProductIdOrThrow(productId);
     // NULL moves the variant to the main product, which is always allowed.
     if (
       input.edition_id !== null &&

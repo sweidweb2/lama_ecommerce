@@ -326,6 +326,9 @@ export function VariantsTable({
                       {variant.edition_id
                         ? editionById.get(variant.edition_id)?.name ?? "—"
                         : mainName}
+                      {variant.edition_id && editionById.get(variant.edition_id)?.is_hidden && (
+                        <span className="ml-1 text-xs font-normal text-destructive">(hidden)</span>
+                      )}
                     </TableCell>
                   )}
                   <TableCell>

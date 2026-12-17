@@ -21,7 +21,8 @@ const WISHLIST_SELECT = `
     edition:product_editions!customised_products_edition_fk (
       id,
       name,
-      price
+      price,
+      is_hidden
     ),
     products (
       id,
@@ -91,7 +92,12 @@ export function mapWishlistJoinRow(item: {
     size: string | null;
     material: string | null;
     price_override?: number | string | null;
-    edition?: { id?: string; name: string; price: number | string | null } | null;
+    edition?: {
+      id?: string;
+      name: string;
+      price: number | string | null;
+      is_hidden?: boolean | null;
+    } | null;
     products?: Record<string, unknown> | null;
   } | null;
 }): MappedWishlistItem | null {
@@ -113,7 +119,8 @@ export function mapWishlistJoinRow(item: {
   };
 
   const productData = customised.products;
-  if (!productData || productData.is_active === false) {
+  // A hidden edition can't be bought: same placeholder as an inactive product.
+  if (!productData || productData.is_active === false || customised.edition?.is_hidden === true) {
     return {
       wishlist_id: item.id,
       customised_product_id: item.customised_product_id,

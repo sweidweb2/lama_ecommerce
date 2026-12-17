@@ -11,6 +11,7 @@ import {
   formatShortOrderId,
 } from "@/lib/orders/order-display";
 import { ArrowLeft } from "lucide-react";
+import { displayColorName } from "@/lib/products/variant-label";
 
 export const metadata = {
   title: "Invoice",
@@ -157,7 +158,7 @@ export default async function OrderInvoicePage({
                 const options = [
                   item.edition_snapshot,
                   item.size_snapshot,
-                  item.color_snapshot,
+                  displayColorName(item.color_snapshot),
                   item.material_snapshot,
                 ]
                   .filter(Boolean)

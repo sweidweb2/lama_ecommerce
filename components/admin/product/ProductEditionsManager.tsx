@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   createProductEditionAction,
   deleteProductEditionAction,
+  setProductEditionHiddenAction,
   updateMainEditionLabelAction,
   updateProductEditionAction,
 } from "@/actions/product_edition"
@@ -52,6 +53,8 @@ interface EditionFormState {
   description: string
   price: string
   sortOrder: string
+  /** Confirms a price of 0 (the edition is sold for free). */
+  allowFree: boolean
 }
 
 const EMPTY_FORM: EditionFormState = {
@@ -59,6 +62,13 @@ const EMPTY_FORM: EditionFormState = {
   description: "",
   price: "",
   sortOrder: "",
+  allowFree: false,
+}
+
+/** The price field holds exactly 0 (empty means the product price). */
+function isFreePrice(price: string): boolean {
+  const trimmed = price.trim()
+  return trimmed !== "" && Number(trimmed) === 0
 }
 
 function toFormState(edition: ProductEdition): EditionFormState {
@@ -67,6 +77,7 @@ function toFormState(edition: ProductEdition): EditionFormState {
     description: edition.description ?? "",
     price: edition.price === null ? "" : edition.price.toString(),
     sortOrder: edition.sort_order.toString(),
+    allowFree: edition.price === 0,
   }
 }
 
@@ -92,6 +103,7 @@ export function ProductEditionsManager({
   const [isSaving, setIsSaving] = useState(false)
   const [deleting, setDeleting] = useState<ProductEdition | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const [mainDialogOpen, setMainDialogOpen] = useState(false)
   const [mainForm, setMainForm] = useState("")
@@ -163,6 +175,12 @@ export function ProductEditionsManager({
       setFormError("Price must be 0 or greater")
       return
     }
+    if (isFreePrice(priceRaw) && !form.allowFree) {
+      setFormError(
+        "A price of 0 sells this edition for free. Tick the box to confirm, or leave the price empty to use the product price.",
+      )
+      return
+    }
 
     const formData = new FormData()
     formData.set("product_id", productId)
@@ -170,6 +188,7 @@ export function ProductEditionsManager({
     formData.set("description", form.description.trim())
     formData.set("price", priceRaw)
     formData.set("sort_order", form.sortOrder.trim())
+    if (isFreePrice(priceRaw) && form.allowFree) formData.set("allow_free", "true")
     if (editing) formData.set("edition_id", editing.id)
 
     setIsSaving(true)
@@ -194,6 +213,33 @@ export function ProductEditionsManager({
       toast.error(message)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const handleToggleHidden = async (edition: ProductEdition) => {
+    if (togglingId) return
+    const hide = !edition.is_hidden
+    setTogglingId(edition.id)
+    try {
+      const formData = new FormData()
+      formData.set("edition_id", edition.id)
+      formData.set("hidden", hide ? "true" : "false")
+      const result = await setProductEditionHiddenAction(formData)
+      if (!result.success) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(
+        hide
+          ? `"${edition.name}" is hidden from the store`
+          : `"${edition.name}" is back in the store`,
+      )
+      router.refresh()
+    } catch (error) {
+      console.error("Error changing edition visibility:", error)
+      toast.error("Failed to update edition. Please try again.")
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -263,7 +309,10 @@ export function ProductEditionsManager({
           {editions.map((edition) => {
             const count = variantCountByEdition[edition.id] ?? 0
             return (
-              <li key={edition.id} className="flex items-start justify-between gap-3 p-3">
+              <li
+                key={edition.id}
+                className={`flex items-start justify-between gap-3 p-3 ${edition.is_hidden ? "opacity-70" : ""}`}
+              >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium truncate">{edition.name}</span>
@@ -276,7 +325,15 @@ export function ProductEditionsManager({
                     <Badge variant="secondary" className="text-[10px]">
                       {count} variant{count === 1 ? "" : "s"}
                     </Badge>
+                    {edition.is_hidden && (
+                      <Badge variant="destructive" className="text-[10px]">Hidden</Badge>
+                    )}
                   </div>
+                  {edition.is_hidden && (
+                    <p className="text-xs text-muted-foreground">
+                      Not shown in the store and can&apos;t be bought. Past orders keep it.
+                    </p>
+                  )}
                   {edition.description && (
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {edition.description}
@@ -284,6 +341,20 @@ export function ProductEditionsManager({
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleToggleHidden(edition)}
+                    disabled={togglingId !== null}
+                    aria-label={
+                      edition.is_hidden
+                        ? `Show edition ${edition.name} in the store`
+                        : `Hide edition ${edition.name} from the store`
+                    }
+                    title={edition.is_hidden ? "Show in the store" : "Hide from the store"}
+                  >
+                    {edition.is_hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -384,6 +455,24 @@ export function ProductEditionsManager({
               </div>
             </div>
 
+            {isFreePrice(form.price) && (
+              <label
+                className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+                data-testid="edition-free-confirm"
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4"
+                  checked={form.allowFree}
+                  onChange={(e) => setForm({ ...form, allowFree: e.target.checked })}
+                />
+                <span>
+                  Sell this edition for free. Customers will pay 0 for it. Leave the
+                  price empty instead to use the product price.
+                </span>
+              </label>
+            )}
+
             <DialogFooter>
               <Button
                 type="button"
@@ -445,7 +534,7 @@ export function ProductEditionsManager({
             <DialogTitle>Delete edition</DialogTitle>
             <DialogDescription>
               {deletingVariantCount > 0
-                ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s). Move them to ${mainName} or another edition, or delete them first.`
+                ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s), so it can't be deleted. To stop selling it, hide it instead (the eye button): it leaves the store and past orders keep it. Or move or delete its variants first.`
                 : `Delete "${deleting?.name}"? Past orders keep the edition name.`}
             </DialogDescription>
           </DialogHeader>

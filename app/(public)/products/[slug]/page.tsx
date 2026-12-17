@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getCurrentAuthUserFromComponent } from '@/repositories/auth.repository'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
-import { getProductEditionsService } from '@/services/product_edition.service'
+import { getStorefrontProductEditionsService } from '@/services/product_edition.service'
 import { getProductBySlugService, getRelatedProductsService } from '@/services/product.service'
 import { canUserReviewProductService, getProductReviewsService } from '@/services/review.service'
 import { getProductQuestionsService } from '@/services/product_question.service'
@@ -91,11 +91,19 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   }
 
   // Parallelize remaining PDP data so loading.tsx covers the full wait
-  const [user, realVariants, productEditions, relatedProducts, reviews, questions, canReview] =
+  const [user, realVariants, editionsResult, relatedProducts, reviews, questions, canReview] =
     await Promise.all([
       getCurrentAuthUserFromComponent(),
       getProductVariantsByProductIdService(product.id),
-      getProductEditionsService(product.id),
+      // A failure must not look like "no editions" (that would mix the
+      // variants of every edition with no picker), so it is kept apart.
+      getStorefrontProductEditionsService(product.id).then(
+        (editions) => ({ editions, failed: false }),
+        (error: unknown) => {
+          console.error('Failed to load product editions:', error)
+          return { editions: [] as ProductEdition[], failed: true }
+        },
+      ),
       getRelatedProductsService(
         {
           id: product.id,
@@ -130,12 +138,15 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
     created_at: variant.created_at,
   }))
 
+  // Editions failed to load while some variants belong to one: the buy box
+  // can't tell the choices apart, so the shopper is asked to try again.
+  const editionsUnavailable =
+    editionsResult.failed && productVariants.some((variant) => variant.edition_id)
+
   // The main product is a choice of its own beside the editions.
-  const { choices: editions, variants } = buildStorefrontChoices(
-    product,
-    productEditions,
-    productVariants,
-  )
+  const { choices: editions, variants } = editionsUnavailable
+    ? { choices: [] as ProductEdition[], variants: [] as ProductVariant[] }
+    : buildStorefrontChoices(product, editionsResult.editions, productVariants)
 
   const initialEditionId = pickInitialEdition(editions, variants)
 
@@ -188,7 +199,22 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
               />
 
               {/* Product Customization (Color, Size, Quantity, Add to Cart) */}
-              {variants.length > 0 ? (
+              {editionsUnavailable ? (
+                <div
+                  className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-3"
+                  data-testid="editions-load-error"
+                >
+                  <p className="text-sm font-medium">
+                    We couldn&apos;t load the options for this product.
+                  </p>
+                  <a
+                    href={`/products/${encodeURIComponent(product.slug)}`}
+                    className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted"
+                  >
+                    Try again
+                  </a>
+                </div>
+              ) : variants.length > 0 ? (
                 <ProductCustomization
                   productId={product.id}
                   variants={variants}

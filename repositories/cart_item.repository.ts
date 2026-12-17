@@ -223,6 +223,8 @@ export interface CartItemWithProduct {
   material?: string | null;
   /** Choice name (edition, or the main product name); null when the product has no editions. */
   edition?: string | null;
+  /** The variant's edition was hidden by the admin: it can't be bought any more. */
+  editionHidden?: boolean;
 }
 
 /** Nested select shape used when loading cart items with product details. */
@@ -240,7 +242,12 @@ interface CartItemProductJoinRow {
     material: string | null;
     quantity_stock: number;
     price_override: number | string | null;
-    edition?: { id: string; name: string; price: number | string | null } | null;
+    edition?: {
+      id: string;
+      name: string;
+      price: number | string | null;
+      is_hidden?: boolean | null;
+    } | null;
     products: {
       id: string;
       name: string;
@@ -334,6 +341,7 @@ function transformCartItemProductJoin(
     size: item.customised_products?.size || null,
     material: item.customised_products?.material || null,
     edition: variantChoiceName(item.customised_products?.edition?.name, productData),
+    editionHidden: item.customised_products?.edition?.is_hidden === true,
   };
 }
 
@@ -355,7 +363,8 @@ const CART_ITEM_WITH_PRODUCT_SELECT = `
     edition:product_editions!customised_products_edition_fk (
       id,
       name,
-      price
+      price,
+      is_hidden
     ),
     products (
       id,

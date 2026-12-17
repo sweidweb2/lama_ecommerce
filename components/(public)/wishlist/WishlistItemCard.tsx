@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { removeWishlistItemAction } from '@/actions/wishlist'
 import { addItemToCartAction } from '@/actions/cart'
 import type { ProductWithRelations } from '@/types/product'
+import { displayColorName } from '@/lib/products/variant-label'
 
 export type WishlistItemVariant = {
   id: string
@@ -26,7 +27,7 @@ interface WishlistItemCardProps {
 }
 
 function formatVariantLine(variant: WishlistItemVariant): string | null {
-  const parts = [variant.edition, variant.color, variant.size, variant.material].filter(
+  const parts = [variant.edition, displayColorName(variant.color), variant.size, variant.material].filter(
     (v): v is string => Boolean(v && v.trim()),
   )
   if (parts.length === 0) return null

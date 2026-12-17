@@ -433,9 +433,29 @@ export async function createProductVariantAction(
       return { success: false, error: "Invalid edition" };
     }
 
+    // Several choices: each may have its own price override, sent as
+    // "price_override_for:<edition id | main>" (empty = the choice's price).
+    const priceOverrides: Record<string, number | null> = {};
+    for (const [key, value] of formData.entries()) {
+      if (!key.startsWith("price_override_for:")) continue;
+      const choiceId = key.slice("price_override_for:".length);
+      if (!editionIds.includes(choiceId)) continue;
+      const raw = value.toString().trim();
+      if (raw === "") {
+        priceOverrides[choiceId] = null;
+        continue;
+      }
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 99999999.99) {
+        return { success: false, error: "Price override must be 0 or greater" };
+      }
+      priceOverrides[choiceId] = Math.round(amount * 100) / 100;
+    }
+
     const createdRows = await createProductVariantForEditionsService(
       parsed.data,
       editionIds,
+      priceOverrides,
     );
     const created = createdRows[0];
     if (!created) {

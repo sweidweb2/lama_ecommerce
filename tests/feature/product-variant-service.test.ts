@@ -18,6 +18,8 @@ const getProductEditionsByProductId = vi.fn();
 vi.mock("@/repositories/product_edition.repository", () => ({
   getProductEditionsByProductId: (...args: unknown[]) =>
     getProductEditionsByProductId(...args),
+  getProductEditionsByProductIdOrThrow: (...args: unknown[]) =>
+    getProductEditionsByProductId(...args),
 }));
 
 vi.mock("@/repositories/product_variant.repository", () => ({
@@ -32,6 +34,7 @@ vi.mock("@/repositories/product_variant.repository", () => ({
   getVariantOrderedQuantity: (...args: unknown[]) =>
     getVariantOrderedQuantity(...args),
   getVariantCartReservedQuantity: vi.fn(),
+  getTakenVariantSkus: vi.fn().mockResolvedValue([]),
 }));
 
 const productId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
