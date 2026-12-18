@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Tailwind v4 ignores `darkMode: "class"` in tailwind.config.ts and defaults
+   `dark:` to the OS color scheme. The app is forced to light via next-themes,
+   so bind `dark:` to the `.dark` class to stop OS dark mode leaking in
+   (e.g. faded `dark:bg-destructive/60` delete buttons). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @font-face {
   font-family: 'Bagina';
   src: url('/fonts/bagina.woff2') format('woff2'),
