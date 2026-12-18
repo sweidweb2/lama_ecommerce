@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Plus, Trash2 } from "lucide-react";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
+import { MAIN_EDITION_KEY } from "@/lib/products/main-edition";
 import { toast } from "sonner";
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
@@ -23,7 +24,12 @@ export type VariantDraftRow = {
   price_override: string;
   imageFile: File | null;
   imagePreviewUrl: string | null;
+  /** Options this row is sold as (MAIN_EDITION_KEY and/or edition keys). */
+  edition_keys: string[];
 };
+
+/** An option a variant row can be sold as (main product or an edition). */
+export type VariantChoice = { key: string; name: string; price: number; isMain?: boolean };
 
 export type VariantFieldErrors = Partial<
   Record<
@@ -32,7 +38,8 @@ export type VariantFieldErrors = Partial<
     | "material"
     | "quantity_stock"
     | "sku_variant"
-    | "price_override",
+    | "price_override"
+    | "edition_keys",
     string
   >
 >;
@@ -42,6 +49,8 @@ interface ProductVariantsRepeaterProps {
   errorsByIndex: Record<number, VariantFieldErrors>;
   formError?: string;
   productPrice: number;
+  /** Main product + editions. Shown as "Sold as" when there are editions. */
+  choices?: VariantChoice[];
   disabled?: boolean;
   onChange: (variants: VariantDraftRow[]) => void;
 }
@@ -60,6 +69,7 @@ function emptyVariant(): VariantDraftRow {
     price_override: "",
     imageFile: null,
     imagePreviewUrl: null,
+    edition_keys: [MAIN_EDITION_KEY],
   };
 }
 
@@ -72,9 +82,22 @@ export function ProductVariantsRepeater({
   errorsByIndex,
   formError,
   productPrice,
+  choices = [],
   disabled = false,
   onChange,
 }: ProductVariantsRepeaterProps) {
+  const showChoices = choices.length > 1;
+
+  const toggleChoice = (index: number, key: string) => {
+    const row = variants[index];
+    if (!row) return;
+    updateRow(index, {
+      edition_keys: row.edition_keys.includes(key)
+        ? row.edition_keys.filter((k) => k !== key)
+        : [...row.edition_keys, key],
+    });
+  };
+
   const updateRow = (index: number, patch: Partial<VariantDraftRow>) => {
     if (disabled) return;
     onChange(
@@ -117,6 +140,8 @@ export function ProductVariantsRepeater({
           <p className="text-sm text-muted-foreground">
             Add at least one color / size / material combination. Customers need
             a variant to purchase.
+            {showChoices &&
+              " Pick which options each variant is sold as; one variant is created per option."}
           </p>
         </div>
         <Button type="button" variant="outline" onClick={addRow} disabled={disabled}>
@@ -148,6 +173,54 @@ export function ProductVariantsRepeater({
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
+
+              {showChoices && (
+                <div className="space-y-2">
+                  <Label>
+                    Sold as <span className="text-destructive">*</span>
+                  </Label>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label={`Variant ${index + 1} sold as`}
+                  >
+                    {choices.map((choice) => {
+                      const isChecked = row.edition_keys.includes(choice.key);
+                      return (
+                        <button
+                          key={choice.key}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={isChecked}
+                          disabled={disabled}
+                          onClick={() => toggleChoice(index, choice.key)}
+                          className={cn(
+                            "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                            isChecked
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border hover:border-primary/50",
+                          )}
+                        >
+                          <span className="block font-medium">
+                            {choice.name}
+                            {choice.isMain && (
+                              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                (main)
+                              </span>
+                            )}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {formatPrice(choice.price)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {rowErrors.edition_keys && (
+                    <p className="text-xs text-destructive">{rowErrors.edition_keys}</p>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
