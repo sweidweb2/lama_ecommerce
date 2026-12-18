@@ -156,7 +156,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
       <ProductViewTracker productId={product.id} />
       
       {/* Breadcrumbs */}
-      <div className="bg-muted/30">
+      <div className="bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <ProductBreadcrumbs 
             productName={product.name}
