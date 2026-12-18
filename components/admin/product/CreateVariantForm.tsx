@@ -14,7 +14,7 @@ import { createProductVariantAction } from "@/actions/product"
 import { z } from "zod"
 import { createProductVariantSchema } from "@/lib/validators/product_variant/create"
 import { COLOR_PALETTE } from "@/lib/constants/color-palette"
-import { ChromePicker } from "react-color"
+import { ChromePicker } from "@/components/ui/lazy-chrome-picker"
 import { CustomColorInput } from "@/components/admin/product/CustomColorInput"
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,

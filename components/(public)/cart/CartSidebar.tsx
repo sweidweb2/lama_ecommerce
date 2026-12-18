@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
@@ -23,10 +23,7 @@ import { formatPrice } from "@/lib/utils";
 import { checkoutAction } from "@/actions/checkout";
 import { encryptOrderIdAction } from "@/actions/order";
 import { CheckoutModal } from "@/components/(public)/cart/CheckoutModal";
-import {
-  checkoutContactSchema,
-  PENDING_ORDER_DETAILS_PATH_KEY,
-} from "@/lib/validators/checkout/checkout";
+import { PENDING_ORDER_DETAILS_PATH_KEY } from "@/lib/constants/checkout";
 import type { UserAddress } from "@/types/user";
 
 interface ShippingZoneOption {
@@ -37,6 +34,25 @@ interface ShippingZoneOption {
 }
 
 const NEW_ADDRESS_VALUE = "__new__";
+
+type CheckoutContactSchema =
+  typeof import("@/lib/validators/checkout/checkout").checkoutContactSchema;
+
+let checkoutContactSchemaPromise: Promise<CheckoutContactSchema> | null = null;
+
+/**
+ * Loads the checkout contact schema (and zod) outside the initial page JS.
+ * Started on mount, so it is normally ready before the shopper clicks.
+ */
+function loadCheckoutContactSchema(): Promise<CheckoutContactSchema> {
+  checkoutContactSchemaPromise ??= import("@/lib/validators/checkout/checkout")
+    .then((mod) => mod.checkoutContactSchema)
+    .catch((error: unknown) => {
+      checkoutContactSchemaPromise = null;
+      throw error;
+    });
+  return checkoutContactSchemaPromise;
+}
 
 function pickDefaultAddressId(addresses: UserAddress[]): string {
   const defaultAddr = addresses.find((a) => a.is_default);
@@ -90,6 +106,13 @@ export function CartSidebar({
 }: CartSidebarProps) {
   const router = useRouter();
   const isProcessingRef = useRef(false);
+
+  // Fetch checkout validation in the background once the page is interactive.
+  useEffect(() => {
+    loadCheckoutContactSchema().catch(() => {
+      // Retried on checkout click.
+    });
+  }, []);
   const isLoggedIn = savedAddresses !== null;
   const hasSavedAddresses = (savedAddresses?.length ?? 0) > 0;
 
@@ -204,7 +227,7 @@ export function CartSidebar({
     setSaveAddressMode("update");
   };
 
-  const validateForm = () => {
+  const validateForm = (checkoutContactSchema: CheckoutContactSchema) => {
     const newErrors: typeof errors = {};
 
     if (!selectedZoneId) {
@@ -256,8 +279,22 @@ export function CartSidebar({
     if (isProcessingRef.current) return;
     if (itemCount === 0) return;
 
-    // Validate form first
-    const validation = validateForm();
+    // Validate form first. The schema (and zod) load on demand; hold the
+    // double-click guard while waiting so a second click can't slip through.
+    isProcessingRef.current = true;
+    let checkoutContactSchema: CheckoutContactSchema;
+    try {
+      checkoutContactSchema = await loadCheckoutContactSchema();
+    } catch (error) {
+      isProcessingRef.current = false;
+      console.error("Failed to load checkout validation:", error);
+      toast.error("Something went wrong", {
+        description: "Please try again.",
+      });
+      return;
+    }
+    isProcessingRef.current = false;
+    const validation = validateForm(checkoutContactSchema);
     if (!validation.isValid) {
       setIsSummaryOpen(true);
       // Scroll to first error after state update / expand

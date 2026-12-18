@@ -18,7 +18,7 @@ import { createContactUsAction } from '@/actions/contact_us'
 import {
   CONTACT_US_FIELD_MAX,
   type ContactUsFieldKey,
-} from '@/lib/validators/contact_us/create'
+} from '@/lib/constants/contact-us'
 
 export function ContactUsPageClient() {
   const [formData, setFormData] = useState({

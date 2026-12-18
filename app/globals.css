@@ -7,14 +7,9 @@
    faded `dark:bg-destructive/60` buttons on OS dark mode). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@font-face {
-  font-family: 'Bagina';
-  src: url('/fonts/bagina.woff2') format('woff2'),
-       url('/fonts/bagina.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* Bagina is not bundled yet (see public/fonts/README.md). The previous
+   @font-face pointed at empty files, so every page made failing font
+   requests before falling back to the system font shown below. */
 
 @theme inline {
   --font-sans: "Bagina", ui-sans-serif, system-ui, sans-serif;

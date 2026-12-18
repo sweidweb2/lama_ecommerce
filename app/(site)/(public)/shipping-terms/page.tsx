@@ -1,8 +1,5 @@
-'use client'
-
-import { useEffect, useState } from 'react'
 import { Card } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { LegalSectionNav } from '@/components/(public)/legal/LegalSectionNav'
 
 const sections = [
   { id: 'overview', title: '1. Overview' },
@@ -17,65 +14,11 @@ const sections = [
 ]
 
 export default function ShippingTermsPage() {
-  const [activeSection, setActiveSection] = useState('overview')
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollPosition = window.scrollY + 150
-
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const section = document.getElementById(sections[i].id)
-        if (section && section.offsetTop <= scrollPosition) {
-          setActiveSection(sections[i].id)
-          break
-        }
-      }
-    }
-
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
-
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id)
-    if (element) {
-      const offset = 100
-      const elementPosition = element.getBoundingClientRect().top
-      const offsetPosition = elementPosition + window.pageYOffset - offset
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      })
-    }
-  }
-
   return (
     <div className="min-h-screen w-full">
       <div className="flex w-full">
         {/* Left Sidebar Navigation */}
-        <aside className="hidden lg:block w-64 xl:w-72 flex-shrink-0 sticky top-20 h-[calc(100vh-5rem)] overflow-y-auto border-r border-border bg-background">
-          <nav className="p-6">
-            <h3 className="text-sm font-semibold text-foreground mb-4">Table of Contents</h3>
-            <ul className="space-y-2">
-              {sections.map((section) => (
-                <li key={section.id}>
-                  <button
-                    onClick={() => scrollToSection(section.id)}
-                    className={cn(
-                      "w-full text-left px-3 py-2 rounded-md text-sm transition-colors",
-                      activeSection === section.id
-                        ? 'bg-primary/10 text-primary font-medium'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-                    )}
-                  >
-                    {section.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </aside>
+        <LegalSectionNav sections={sections} />
 
         {/* Main Content */}
         <div className="flex-1 w-full min-w-0">

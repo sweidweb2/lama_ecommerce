@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminFormDialog } from "@/components/admin/shared/admin-form-dialog";
 import { createContactUsAction } from "@/actions/contact_us";
-import { CONTACT_US_FIELD_MAX } from "@/lib/validators/contact_us/create";
+import { CONTACT_US_FIELD_MAX } from "@/lib/constants/contact-us";
 
 export type AdminContact = {
   id: string;

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { getCurrentAuthUserIdFromComponent } from '@/repositories/auth.repository'
 import { getProductVariantsByProductIdService } from '@/services/product_variant.service'
@@ -20,6 +21,7 @@ import { ProductRelated } from '@/components/(public)/products/product_details/P
 import { ProductMetadata } from '@/components/(public)/products/product_details/ProductMetadata'
 import { ProductViewTracker } from '@/components/(public)/products/product_details/ProductViewTracker'
 import { buildStorefrontChoices } from '@/lib/products/main-edition'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { ProductEdition, ProductVariant } from '@/types/product'
 
 /**
@@ -90,35 +92,20 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
     notFound()
   }
 
-  // Parallelize remaining PDP data so loading.tsx covers the full wait
-  const [user, realVariants, editionsResult, relatedProducts, reviews, questions, canReview] =
-    await Promise.all([
-      getCurrentAuthUserIdFromComponent(),
-      getProductVariantsByProductIdService(product.id),
-      // A failure must not look like "no editions" (that would mix the
-      // variants of every edition with no picker), so it is kept apart.
-      getStorefrontProductEditionsService(product.id).then(
-        (editions) => ({ editions, failed: false }),
-        (error: unknown) => {
-          console.error('Failed to load product editions:', error)
-          return { editions: [] as ProductEdition[], failed: true }
-        },
-      ),
-      getRelatedProductsService(
-        {
-          id: product.id,
-          brand_id: product.brand_id,
-          category_id: product.category_id,
-        },
-        12,
-      ),
-      getProductReviewsService(product.id),
-      getProductQuestionsService(product.id),
-      // Reviews need a delivered order (auth lookup is cached per request).
-      getCurrentAuthUserIdFromComponent().then((viewer) =>
-        viewer ? canUserReviewProductService(viewer.id, product.id) : false,
-      ),
-    ])
+  // Above-the-fold data only. Reviews, Q&A and related products stream in
+  // below (see ProductExtras) so they never hold back the buy box.
+  const [realVariants, editionsResult] = await Promise.all([
+    getProductVariantsByProductIdService(product.id),
+    // A failure must not look like "no editions" (that would mix the
+    // variants of every edition with no picker), so it is kept apart.
+    getStorefrontProductEditionsService(product.id).then(
+      (editions) => ({ editions, failed: false }),
+      (error: unknown) => {
+        console.error('Failed to load product editions:', error)
+        return { editions: [] as ProductEdition[], failed: true }
+      },
+    ),
+  ])
 
   // Extract related data from product relations
   const category = product.category ?? undefined
@@ -239,42 +226,101 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
           </div>
         </ProductVariantProvider>
 
-        {/* Reviews Section */}
-        <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
-          <ProductReviews 
-            productId={product.id}
-            reviews={reviews}
-            stats={product.stats || undefined}
+        <Suspense fallback={<ProductExtrasSkeleton />}>
+          <ProductExtras
+            product={{
+              id: product.id,
+              slug: product.slug,
+              brand_id: product.brand_id,
+              category_id: product.category_id,
+              stats: product.stats,
+            }}
           />
-        </div>
+        </Suspense>
+      </div>
+    </div>
+  )
+}
 
-        {/* Comments Section */}
+type ProductExtrasProps = {
+  product: {
+    id: string
+    slug: string
+    brand_id: string | null
+    category_id: string | null
+    stats?: Parameters<typeof ProductReviews>[0]['stats'] | null
+  }
+}
+
+/** Reviews, Q&A and related products, streamed after the buy box. */
+async function ProductExtras({ product }: ProductExtrasProps) {
+  const [user, relatedProducts, reviews, questions, canReview] = await Promise.all([
+    getCurrentAuthUserIdFromComponent(),
+    getRelatedProductsService(
+      {
+        id: product.id,
+        brand_id: product.brand_id,
+        category_id: product.category_id,
+      },
+      12,
+    ),
+    getProductReviewsService(product.id),
+    getProductQuestionsService(product.id),
+    // Reviews need a delivered order (auth lookup is cached per request).
+    getCurrentAuthUserIdFromComponent().then((viewer) =>
+      viewer ? canUserReviewProductService(viewer.id, product.id) : false,
+    ),
+  ])
+
+  return (
+    <>
+      {/* Reviews Section */}
+      <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
+        <ProductReviews
+          productId={product.id}
+          reviews={reviews}
+          stats={product.stats || undefined}
+        />
+      </div>
+
+      {/* Comments Section */}
+      <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
+        <ProductComments
+          productId={product.id}
+          productSlug={product.slug}
+          reviews={reviews}
+          isAuthenticated={!!user}
+          canReview={canReview}
+        />
+      </div>
+
+      {/* Q&A Section */}
+      <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
+        <ProductQA
+          productId={product.id}
+          productSlug={product.slug}
+          questions={questions}
+          isAuthenticated={!!user}
+        />
+      </div>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
         <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
-          <ProductComments
-            productId={product.id}
-            productSlug={product.slug}
-            reviews={reviews}
-            isAuthenticated={!!user}
-            canReview={canReview}
-          />
+          <ProductRelated products={relatedProducts} />
         </div>
+      )}
+    </>
+  )
+}
 
-        {/* Q&A Section */}
-        <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
-          <ProductQA
-            productId={product.id}
-            productSlug={product.slug}
-            questions={questions}
-            isAuthenticated={!!user}
-          />
-        </div>
-
-        {/* Related Products */}
-        {relatedProducts.length > 0 && (
-          <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
-            <ProductRelated products={relatedProducts} />
-          </div>
-        )}
+function ProductExtrasSkeleton() {
+  return (
+    <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t space-y-4" aria-hidden="true">
+      <Skeleton className="h-7 w-48" />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
       </div>
     </div>
   )

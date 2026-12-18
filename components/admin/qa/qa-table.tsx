@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   Table,
   TableBody,
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { TableWrapper } from "@/components/admin/table-wrapper";
+import { AdminPagination } from "@/components/admin/shared/AdminPagination";
 import { CreateQuestionDialog, type AdminQuestion } from "@/components/admin/qa/create_form";
 import { EditQuestionDialog } from "@/components/admin/qa/edit_form";
 import { DeleteQuestionDialog } from "@/components/admin/qa/delete_dialog";
@@ -63,6 +64,9 @@ const getStatusVariant = (approved: boolean, answer: string | null) => {
   }
 };
 
+/** Rows rendered per page; filtering still covers every question. */
+const QA_PAGE_SIZE = 20;
+
 interface QATableProps {
   questions: AdminQuestionRow[];
   error?: string | null;
@@ -71,6 +75,9 @@ interface QATableProps {
 export function QATable({ questions, error }: QATableProps) {
   const [searchFilter, setSearchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
+  // Typing stays responsive: the (potentially long) filter runs at low priority.
+  const deferredSearch = useDeferredValue(searchFilter);
 
   const items: AdminQuestion[] = useMemo(
     () =>
@@ -89,7 +96,7 @@ export function QATable({ questions, error }: QATableProps) {
   );
 
   const filteredItems = useMemo(() => {
-    const searchTerm = searchFilter.trim().toLowerCase();
+    const searchTerm = deferredSearch.trim().toLowerCase();
     return items.filter((item) => {
       const statusKey = getStatusKey(item.is_approved, item.answer);
       if (statusFilter !== "all" && statusKey !== statusFilter) return false;
@@ -103,7 +110,12 @@ export function QATable({ questions, error }: QATableProps) {
         userName.toLowerCase().includes(searchTerm)
       );
     });
-  }, [items, searchFilter, statusFilter]);
+  }, [items, deferredSearch, statusFilter]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / QA_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * QA_PAGE_SIZE;
+  const pageItems = filteredItems.slice(pageStart, pageStart + QA_PAGE_SIZE);
 
   const hasActiveFilters =
     searchFilter.trim() !== "" || statusFilter !== "all";
@@ -111,6 +123,7 @@ export function QATable({ questions, error }: QATableProps) {
   const clearFilters = () => {
     setSearchFilter("");
     setStatusFilter("all");
+    setPage(1);
   };
 
   return (
@@ -141,12 +154,21 @@ export function QATable({ questions, error }: QATableProps) {
                 id="qa-filter-search"
                 placeholder="Question, product, or user…"
                 value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchFilter(e.target.value);
+                  setPage(1);
+                }}
               />
             </div>
             <div className="space-y-1 w-full sm:w-[200px]">
               <Label htmlFor="qa-filter-status">Status</Label>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setStatusFilter(value);
+                  setPage(1);
+                }}
+              >
                 <SelectTrigger id="qa-filter-status" className="w-full">
                   <SelectValue placeholder="All statuses" />
                 </SelectTrigger>
@@ -194,7 +216,7 @@ export function QATable({ questions, error }: QATableProps) {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredItems.map((item) => {
+                  pageItems.map((item) => {
                     const statusLabel = getStatusLabel(
                       item.is_approved,
                       item.answer,
@@ -243,6 +265,18 @@ export function QATable({ questions, error }: QATableProps) {
               </TableBody>
             </Table>
           </TableWrapper>
+
+          {filteredItems.length > QA_PAGE_SIZE && (
+            <AdminPagination
+              itemLabel="questions"
+              currentPage={currentPage}
+              pageCount={pageCount}
+              totalItems={filteredItems.length}
+              pageFrom={pageStart + 1}
+              pageTo={pageStart + pageItems.length}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
     </div>
