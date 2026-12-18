@@ -718,8 +718,36 @@ export async function getAdminProductStockFlags(
  * Distinct color / size values from variants of active products (storefront facets).
  * Throws on query error so a failure is never cached.
  */
+const sortColors = (values: string[]) =>
+  [...values].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+const sortSizes = (values: string[]) =>
+  [...values].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
+  );
+
 async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
   const supabase = createSupabasePublicClient();
+
+  // Distinct values computed in SQL (migration 20261218120000), one small
+  // response however many variants exist. Falls back to paging through the
+  // variants while the function is not deployed yet (migrations apply on
+  // merge to main).
+  const { data, error } = await (supabase as any).rpc("storefront_variant_facets");
+  if (!error && data && Array.isArray(data.colors) && Array.isArray(data.sizes)) {
+    return {
+      colors: sortColors((data.colors as unknown[]).filter((v): v is string => typeof v === "string")),
+      sizes: sortSizes((data.sizes as unknown[]).filter((v): v is string => typeof v === "string")),
+    };
+  }
+  if (error) {
+    console.warn("storefront_variant_facets RPC unavailable, using fallback:", error.message);
+  }
+  return fetchProductVariantFacetsByPaging(supabase);
+}
+
+async function fetchProductVariantFacetsByPaging(
+  supabase: StorefrontClient,
+): Promise<ProductVariantFacets> {
   // Public RLS already limits reads to variants of active products.
   // The API caps each response at POSTGREST_MAX_ROWS, so page through all
   // variants; otherwise colors and sizes past the cap vanish from the filter.
@@ -755,15 +783,8 @@ async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
   }
 
   return {
-    colors: [...colorSet.values()].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: "base" }),
-    ),
-    sizes: [...sizeSet.values()].sort((a, b) =>
-      a.localeCompare(b, undefined, {
-        sensitivity: "base",
-        numeric: true,
-      }),
-    ),
+    colors: sortColors([...colorSet.values()]),
+    sizes: sortSizes([...sizeSet.values()]),
   };
 }
 
