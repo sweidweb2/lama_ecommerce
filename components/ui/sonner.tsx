@@ -8,12 +8,10 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react"
-import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
@@ -28,7 +26,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="light"
       className="toaster group"
       position={isMobile ? "top-center" : "top-right"}
       offset={isMobile ? "16px" : "80px"}

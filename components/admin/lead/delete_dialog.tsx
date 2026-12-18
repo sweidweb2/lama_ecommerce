@@ -32,15 +32,8 @@ export function DeleteLeadDialog({
         </>
       }
       onConfirm={async () => {
-        try {
-          await onDelete?.(lead.id);
-          return { success: true as const };
-        } catch (e) {
-          return {
-            success: false as const,
-            error: e instanceof Error ? e.message : "Delete failed",
-          };
-        }
+        await onDelete?.(lead.id);
+        return { success: true as const };
       }}
     />
   );

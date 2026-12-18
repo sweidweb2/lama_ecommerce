@@ -8,7 +8,7 @@ import { ProductEditionsManager } from '@/components/admin/product/ProductEditio
 import { AddImageForm } from '@/components/admin/product/AddImageForm'
 import { ChangePrimaryImageDialog } from '@/components/admin/product/ChangePrimaryImageDialog'
 import { ProductImageGallery } from '@/components/admin/product/ProductImageGallery'
-import { ProductDetailsBreadcrumbs } from '@/components/admin/product/ProductDetailsBreadcrumbs'
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { ProductViewsTable } from '@/components/admin/product/ProductViewsTable'
 import { StatCard } from '@/components/admin/stat-card'
 import { formatPrice } from '@/lib/utils'
@@ -121,7 +121,14 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
   return (
     <div>
       {/* Breadcrumbs */}
-      <ProductDetailsBreadcrumbs productName={product.name} />
+      <Breadcrumbs
+        className="pb-2"
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Products", href: "/admin/products" },
+          { label: product.name },
+        ]}
+      />
 
       <div className="container mx-auto px-4 py-6 space-y-6">
         {/* Header */}

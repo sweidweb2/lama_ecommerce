@@ -3,7 +3,8 @@
 import { useState, useMemo } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -143,7 +144,7 @@ export function ProductImageGallery({
               type="button"
               variant="destructive"
               size="icon"
-              className="absolute top-2 right-2 h-7 w-7 rounded-full shadow-sm !bg-red-600 !hover:bg-red-700 !text-white"
+              className="absolute top-2 right-2 h-7 w-7 rounded-full shadow-sm"
               onClick={(e) => {
                 e.stopPropagation()
                 setDeleteDialogOpen(true)
@@ -253,12 +254,12 @@ export function ProductImageGallery({
       </Dialog>
 
       {/* Delete Image Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove this product image?</DialogTitle>
-          </DialogHeader>
-          <div className="mt-2 space-y-3 text-sm text-muted-foreground">
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Remove this product image?"
+        description={
+          <>
             <p>
               Are you sure you want to delete this image for{' '}
               <span className="font-semibold text-foreground">{productName}</span>?
@@ -269,28 +270,12 @@ export function ProductImageGallery({
                 If you delete it, another image (if available) will be promoted as primary automatically.
               </p>
             )}
-          </div>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleteDialogOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="!bg-red-600 !hover:bg-red-700 !text-white"
-              onClick={handleConfirmDelete}
-              loading={isDeleting}
-            >
-              Delete Image
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+        confirmLabel="Delete Image"
+        loading={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
     </>
   )
 }

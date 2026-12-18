@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { OrderDetailsBreadcrumbs } from '@/components/admin/order/OrderDetailsBreadcrumbs'
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { EditOrderDialog, type AdminOrder } from '@/components/admin/order/edit_form'
 import { DeleteOrderDialog } from '@/components/admin/order/delete_dialog'
 import { OrderItemsTable } from '@/components/admin/order/OrderItemsTable'
@@ -85,7 +85,18 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
 
   return (
     <div>
-      <OrderDetailsBreadcrumbs orderId={order.id} />
+      <div className="container mx-auto px-4 py-4 md:py-6">
+        <Breadcrumbs
+          items={[
+            { label: "Admin", href: "/admin" },
+            { label: "Orders", href: "/admin/orders" },
+            {
+              label: `${order.id.slice(0, 8)}...`,
+              className: "font-mono text-xs",
+            },
+          ]}
+        />
+      </div>
 
       <div className="container mx-auto px-4 py-6 space-y-6">
         {/* Header */}

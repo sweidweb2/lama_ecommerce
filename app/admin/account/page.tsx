@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentAuthUserFromComponent } from "@/repositories/auth.repository";
 import { getCurrentUserProfile } from "@/services/profile.service";
-import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { EditProfileForm } from "@/components/account/EditProfileForm";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import { ChangeEmailForm } from "@/components/account/ChangeEmailForm";
@@ -28,7 +28,7 @@ export default async function AdminAccountPage() {
 
   return (
     <div className="space-y-6 max-w-7xl">
-      <AdminBreadcrumbs
+      <Breadcrumbs
         items={[
           { label: "Admin", href: "/admin" },
           { label: "Account" },

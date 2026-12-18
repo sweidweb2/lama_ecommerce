@@ -388,10 +388,10 @@ export function CartSidebar({
       <Collapsible
         open={isSummaryOpen}
         onOpenChange={setIsSummaryOpen}
-        className="rounded-2xl border border-border bg-secondary dark:bg-card"
+        className="rounded-2xl border border-border bg-secondary"
       >
         <CollapsibleTrigger
-          className="flex w-full items-center justify-between gap-3 p-4 text-left outline-none transition-colors hover:bg-background/40 dark:hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-2xl data-[state=open]:rounded-b-none"
+          className="flex w-full items-center justify-between gap-3 p-4 text-left outline-none transition-colors hover:bg-background/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-2xl data-[state=open]:rounded-b-none"
           aria-label={isSummaryOpen ? "Collapse order summary" : "Expand order summary"}
           data-testid="order-summary-toggle"
         >
@@ -440,7 +440,7 @@ export function CartSidebar({
               }}
             >
               <SelectTrigger
-                className={`w-full bg-background dark:bg-card ${errors.shippingZone ? "border-destructive" : ""}`}
+                className={`w-full bg-background ${errors.shippingZone ? "border-destructive" : ""}`}
                 id="shipping-zone-select"
                 aria-labelledby="shipping-zone-label"
                 data-testid="shipping-zone-select"
@@ -499,7 +499,7 @@ export function CartSidebar({
             value={promoCode}
             onChange={(e) => setPromoCode(e.target.value)}
             placeholder="Optional"
-            className="bg-background dark:bg-card"
+            className="bg-background"
             autoComplete="off"
             data-testid="promo-code-input"
           />
@@ -519,7 +519,7 @@ export function CartSidebar({
                 onValueChange={applySavedAddress}
               >
                 <SelectTrigger
-                  className="w-full bg-background dark:bg-card"
+                  className="w-full bg-background"
                   id="saved-address-select"
                   data-testid="saved-address-select"
                   aria-label="Select saved address"
@@ -555,7 +555,7 @@ export function CartSidebar({
                     setErrors((prev) => ({ ...prev, country: undefined }));
                   }
                 }}
-                className={`h-8 text-sm bg-background dark:bg-card ${errors.country ? "border-destructive" : ""}`}
+                className={`h-8 text-sm bg-background ${errors.country ? "border-destructive" : ""}`}
                 aria-invalid={!!errors.country}
                 id="country"
               />
@@ -576,7 +576,7 @@ export function CartSidebar({
                     setErrors((prev) => ({ ...prev, city: undefined }));
                   }
                 }}
-                className={`h-8 text-sm bg-background dark:bg-card ${errors.city ? "border-destructive" : ""}`}
+                className={`h-8 text-sm bg-background ${errors.city ? "border-destructive" : ""}`}
                 aria-invalid={!!errors.city}
                 id="city"
               />
@@ -598,7 +598,7 @@ export function CartSidebar({
                   setErrors((prev) => ({ ...prev, address: undefined }));
                 }
               }}
-              className={`h-8 text-sm bg-background dark:bg-card ${errors.address ? "border-destructive" : ""}`}
+              className={`h-8 text-sm bg-background ${errors.address ? "border-destructive" : ""}`}
               aria-invalid={!!errors.address}
               id="address"
             />
@@ -612,7 +612,7 @@ export function CartSidebar({
               placeholder="Postal code (optional)"
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
-              className="h-8 text-sm bg-background dark:bg-card"
+              className="h-8 text-sm bg-background"
               id="postalCode"
             />
           </div>
@@ -685,7 +685,7 @@ export function CartSidebar({
                   setErrors((prev) => ({ ...prev, phone: undefined }));
                 }
               }}
-              className={`h-8 text-sm bg-background dark:bg-card ${errors.phone ? "border-destructive" : ""}`}
+              className={`h-8 text-sm bg-background ${errors.phone ? "border-destructive" : ""}`}
               type="tel"
               aria-invalid={!!errors.phone}
               id="phone"
@@ -707,7 +707,7 @@ export function CartSidebar({
                   setErrors((prev) => ({ ...prev, email: undefined }));
                 }
               }}
-              className={`h-8 text-sm bg-background dark:bg-card ${errors.email ? "border-destructive" : ""}`}
+              className={`h-8 text-sm bg-background ${errors.email ? "border-destructive" : ""}`}
               type="email"
               aria-invalid={!!errors.email}
               id="email"

@@ -8,7 +8,7 @@ import {
   updateCategoryAction,
   deleteCategoryAction,
 } from "@/actions/category";
-import { ProductsSectionBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { ProductsSectionBreadcrumbs } from "@/components/common/Breadcrumbs";
 
 export default async function AdminCategoriesPage() {
   const categories = await getAdminCategoriesService();

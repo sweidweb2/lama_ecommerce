@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The storefront is light-only. Tailwind v4 defaults `dark:` to the OS color
+   scheme, so bind it to a `.dark` class that is never set. This keeps any
+   `dark:` classes in vendored shadcn/ui components inert (they previously
+   faded `dark:bg-destructive/60` buttons on OS dark mode). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @font-face {
   font-family: 'Bagina';
   src: url('/fonts/bagina.woff2') format('woff2'),
@@ -52,6 +58,9 @@
 
 @layer base {
   :root {
+    /* Light-only: keep native controls and scrollbars light on OS dark mode. */
+    color-scheme: light;
+
     /* 60-30-10: white page, cream #E6DDD4 support, brown #594C39 accent */
     --background: 0 0% 100%;
     --foreground: 36 22% 29%;
@@ -104,56 +113,6 @@
     --sidebar-ring: 30 27% 87%;
   }
 
-  .dark {
-    /* Dark mode: same brown #594C39 as accent, darker cream tones */
-    --background: 36 22% 12%;
-    --foreground: 30 27% 90%;
-
-    --card: 36 22% 15%;
-    --card-foreground: 30 27% 90%;
-
-    --popover: 36 22% 12%;
-    --popover-foreground: 30 27% 90%;
-
-    --primary: 30 27% 87%;
-    --primary-foreground: 36 22% 29%;
-
-    --secondary: 36 18% 20%;
-    --secondary-foreground: 30 27% 90%;
-
-    --muted: 36 18% 20%;
-    --muted-foreground: 30 20% 65%;
-
-    --accent: 36 18% 20%;
-    --accent-foreground: 30 27% 90%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 30 27% 97%;
-
-    --success: 152 45% 48%;
-    --success-foreground: 150 30% 97%;
-    --success-muted: 152 25% 16%;
-    --success-border: 152 30% 30%;
-
-    --border: 36 18% 22%;
-    --input: 36 18% 22%;
-    --ring: 30 27% 80%;
-
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-
-    --sidebar: 36 22% 29%;
-    --sidebar-foreground: 30 27% 95%;
-    --sidebar-primary: 30 27% 87%;
-    --sidebar-primary-foreground: 36 22% 29%;
-    --sidebar-accent: 36 22% 37%;
-    --sidebar-accent-foreground: 30 27% 97%;
-    --sidebar-border: 36 18% 38%;
-    --sidebar-ring: 30 27% 80%;
-  }
 }
 
 @layer base {
@@ -166,11 +125,6 @@
 
   /* Themed text selection color (no default blue) */
   ::selection {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-  }
-
-  .dark ::selection {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
   }
@@ -329,13 +283,8 @@
   border-color: hsl(var(--destructive) / 0.25) !important;
   border-left: 3px solid hsl(var(--destructive)) !important;
 }
-.dark [data-sonner-toast][data-type="error"] {
-  --toast-tint: hsl(var(--destructive) / 0.25);
-  color: hsl(0 85% 75%) !important;
-}
 [data-sonner-toast][data-type="error"] [data-description] { color: hsl(var(--foreground) / 0.75) !important; }
 [data-sonner-toast][data-type="error"] [data-icon] { color: hsl(var(--destructive)) !important; }
-.dark [data-sonner-toast][data-type="error"] [data-icon] { color: hsl(0 85% 70%) !important; }
 [data-sonner-toast][data-type="error"] [data-close-button] {
   border-color: hsl(var(--destructive) / 0.35) !important;
   color: hsl(var(--destructive)) !important;
@@ -349,13 +298,8 @@
   border-color: rgb(245 158 11 / 0.3) !important;
   border-left: 3px solid rgb(245 158 11) !important;
 }
-.dark [data-sonner-toast][data-type="warning"] {
-  --toast-tint: rgb(245 158 11 / 0.18);
-  color: rgb(253 230 138) !important; /* amber-200 */
-}
 [data-sonner-toast][data-type="warning"] [data-description] { color: hsl(var(--foreground) / 0.75) !important; }
 [data-sonner-toast][data-type="warning"] [data-icon] { color: rgb(217 119 6) !important; }
-.dark [data-sonner-toast][data-type="warning"] [data-icon] { color: rgb(251 191 36) !important; }
 [data-sonner-toast][data-type="warning"] [data-close-button] {
   border-color: rgb(245 158 11 / 0.45) !important;
   color: inherit !important;

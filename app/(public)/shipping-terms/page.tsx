@@ -51,7 +51,7 @@ export default function ShippingTermsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background w-full">
+    <div className="min-h-screen w-full">
       <div className="flex w-full">
         {/* Left Sidebar Navigation */}
         <aside className="hidden lg:block w-64 xl:w-72 flex-shrink-0 sticky top-20 h-[calc(100vh-5rem)] overflow-y-auto border-r border-border bg-background">
