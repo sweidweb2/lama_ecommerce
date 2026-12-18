@@ -28,6 +28,7 @@ import { addProductImageSchema } from "@/lib/validators/product_image/create";
 import {
   createProductVariantService,
   createProductVariantForEditionsService,
+  copyProductVariantToEditionsService,
   updateProductVariantService,
   deleteProductVariantService,
   getProductVariantsByProductIdService,
@@ -498,6 +499,42 @@ export async function createProductVariantAction(
         error instanceof Error
           ? error.message
           : "Failed to create product variant",
+    };
+  }
+}
+
+/**
+ * Copy a variant into other choices of its product (main product and/or
+ * editions). Each copy is a new variant row; see copyProductVariantToEditionsService.
+ */
+export async function copyProductVariantToEditionsAction(
+  variantId: string,
+  targetIds: string[],
+): Promise<{ success: true; count: number } | { success: false; error: string }> {
+  try {
+    await requireAdmin();
+
+    const variantParsed = idSchema.safeParse(variantId);
+    if (!variantParsed.success) {
+      return { success: false, error: "Invalid variant ID" };
+    }
+    const ids = (Array.isArray(targetIds) ? targetIds : [])
+      .map((id) => String(id).trim())
+      .filter(Boolean);
+    if (ids.some((id) => !isMainEditionKey(id) && !idSchema.safeParse(id).success)) {
+      return { success: false, error: "Invalid edition" };
+    }
+
+    const created = await copyProductVariantToEditionsService(variantParsed.data, ids);
+
+    revalidatePath("/admin/products", "layout");
+    revalidateStorefrontCatalog();
+    return { success: true, count: created.length };
+  } catch (error) {
+    console.error("Unexpected error in copyProductVariantToEditionsAction:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to copy variant",
     };
   }
 }
