@@ -374,6 +374,30 @@ export async function getAdminReviewStats(): Promise<AdminReviewStats> {
     avgRating: "0.0",
   };
 
+  // One SQL aggregate (migration 20261218120000). If the function is not
+  // deployed yet (migrations apply on merge to main), fall back to the
+  // previous count + paged-average queries below.
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await (admin as any).rpc("admin_review_stats");
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!error && row) {
+      const avg = row.avg_approved_rating == null ? null : Number(row.avg_approved_rating);
+      return {
+        total: Number(row.total) || 0,
+        pending: Number(row.pending) || 0,
+        approved: Number(row.approved) || 0,
+        rejected: Number(row.rejected) || 0,
+        avgRating: avg != null && Number.isFinite(avg) ? avg.toFixed(1) : "0.0",
+      };
+    }
+    if (error) {
+      console.warn("admin_review_stats RPC unavailable, using fallback:", error.message);
+    }
+  } catch (error) {
+    console.warn("admin_review_stats RPC failed, using fallback:", error);
+  }
+
   try {
     const supabase = await createSupabaseServerComponentClient();
 
