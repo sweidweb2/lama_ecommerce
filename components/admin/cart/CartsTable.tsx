@@ -17,7 +17,7 @@ import { TableWrapper } from "@/components/admin/table-wrapper"
 import { DeleteCartDialog } from "@/components/admin/cart/delete_dialog"
 import { SubmitCartButton } from "@/components/admin/cart/submit_cart_button"
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react"
-import { cn, truncateText } from "@/lib/utils"
+import { cn, formatDate, truncateText } from "@/lib/utils"
 
 export type AdminCartListItem = {
   id: string
@@ -41,10 +41,14 @@ interface CartsTableProps {
 }
 
 const MAX_CHARS = {
-  id: 10,
   user: 24,
-  session: 18,
 } as const
+
+/** Who the cart belongs to, without exposing account or session ids. */
+function cartOwnerLabel(cart: Pick<AdminCartListItem, "user_id" | "userName">): string {
+  if (!cart.user_id) return "Guest (not signed in)"
+  return cart.userName && cart.userName !== "Unknown" ? cart.userName : "Registered customer"
+}
 
 export function CartsTable({
   carts,
@@ -103,7 +107,7 @@ export function CartsTable({
         <Input
           value={draftQuery}
           onChange={(e) => setDraftQuery(e.target.value)}
-          placeholder="Search cart or session ID…"
+          placeholder="Search by customer name…"
           className="max-w-sm"
           disabled={isPending}
         />
@@ -136,9 +140,8 @@ export function CartsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Cart ID</TableHead>
-              <TableHead>User</TableHead>
-              <TableHead>Session ID</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Last updated</TableHead>
               <TableHead>Items</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Status</TableHead>
@@ -149,7 +152,7 @@ export function CartsTable({
             {carts.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={6}
                   className="py-8 text-center text-muted-foreground"
                 >
                   No carts found
@@ -173,33 +176,16 @@ export function CartsTable({
                     role="link"
                     aria-label={`View cart ${cart.id}`}
                   >
-                    <TableCell className="font-mono text-xs font-medium">
-                      <span title={cart.id}>
-                        {truncateText(cart.id, MAX_CHARS.id)}
-                      </span>
-                    </TableCell>
                     <TableCell>
                       <span
-                        className="block max-w-[160px] truncate"
-                        title={
-                          cart.userName ||
-                          (cart.user_id ? `User ${cart.user_id}` : undefined)
-                        }
+                        className="block max-w-[200px] truncate font-medium"
+                        title={cartOwnerLabel(cart)}
                       >
-                        {truncateText(
-                          cart.userName ||
-                            (cart.user_id ? `User ${cart.user_id}` : null),
-                          MAX_CHARS.user,
-                        )}
+                        {truncateText(cartOwnerLabel(cart), MAX_CHARS.user)}
                       </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      <span
-                        className="block max-w-[140px] truncate"
-                        title={cart.session_id ?? undefined}
-                      >
-                        {truncateText(cart.session_id, MAX_CHARS.session)}
-                      </span>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {formatDate(cart.updated_at || cart.created_at)}
                     </TableCell>
                     <TableCell>{cart.items}</TableCell>
                     <TableCell>${cart.total.toFixed(2)}</TableCell>

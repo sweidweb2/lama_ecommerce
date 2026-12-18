@@ -34,7 +34,6 @@ import {
   formatNumber,
   formatViewedAtLong,
 } from "@/components/admin/product_view/product-views-shared";
-import { truncateText } from "@/lib/utils";
 
 interface ProductViewsTableProps {
   productId: string;
@@ -73,13 +72,10 @@ function ViewsTableSkeletonRows() {
       {Array.from({ length: SKELETON_ROWS }, (_, i) => (
         <TableRow key={i} aria-hidden="true">
           <TableCell>
-            <Skeleton className="h-4 w-20" />
-          </TableCell>
-          <TableCell>
             <Skeleton className="h-4 w-32" />
           </TableCell>
           <TableCell>
-            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-4 w-20" />
           </TableCell>
           <TableCell>
             <Skeleton className="h-4 w-40" />
@@ -97,9 +93,8 @@ function ViewsTableHeader() {
   return (
     <TableHeader>
       <TableRow>
-        <TableHead className="w-[100px]">ID</TableHead>
-        <TableHead className="w-[200px]">User</TableHead>
-        <TableHead className="w-[200px]">Session ID</TableHead>
+        <TableHead className="w-[240px]">Viewer</TableHead>
+        <TableHead className="w-[120px]">Type</TableHead>
         <TableHead className="w-[200px]">Viewed At</TableHead>
         <TableHead className="w-[80px] text-right">Actions</TableHead>
       </TableRow>
@@ -128,7 +123,6 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
 
   // Filters
   const [userNameFilter, setUserNameFilter] = useState("");
-  const [sessionIdFilter, setSessionIdFilter] = useState("");
   const [viewerTypeFilter, setViewerTypeFilter] = useState<string>("all");
 
   // Fetch stats once per product
@@ -184,10 +178,6 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
         !userNameFilter ||
         userName.toLowerCase().includes(userNameFilter.toLowerCase());
 
-      const sessionId = view.session_id || "";
-      const matchesSessionId =
-        !sessionIdFilter ||
-        sessionId.toLowerCase().includes(sessionIdFilter.toLowerCase());
 
       let matchesViewerType = true;
       if (viewerTypeFilter === "user") {
@@ -196,9 +186,9 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
         matchesViewerType = view.user_id === null;
       }
 
-      return matchesUserName && matchesSessionId && matchesViewerType;
+      return matchesUserName && matchesViewerType;
     });
-  }, [views, userNameFilter, sessionIdFilter, viewerTypeFilter]);
+  }, [views, userNameFilter, viewerTypeFilter]);
 
   const handlePageChange = (page: number) => {
     if (page < 1 || page > totalPages) return;
@@ -207,13 +197,11 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
 
   const clearFilters = () => {
     setUserNameFilter("");
-    setSessionIdFilter("");
     setViewerTypeFilter("all");
   };
 
   const hasActiveFilters =
     userNameFilter !== "" ||
-    sessionIdFilter !== "" ||
     viewerTypeFilter !== "all";
 
   const statCards = (
@@ -316,17 +304,6 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
               }}
             />
           </div>
-          <div className="flex-1 min-w-[200px]">
-            <label className="text-sm font-medium mb-1 block">Session ID</label>
-            <Input
-              placeholder="Filter by session ID..."
-              value={sessionIdFilter}
-              onChange={(e) => {
-                setSessionIdFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            />
-          </div>
           <div className="min-w-[150px]">
             <label className="text-sm font-medium mb-1 block">Viewer Type</label>
             <select
@@ -366,33 +343,18 @@ export function ProductViewsTable({ productId }: ProductViewsTableProps) {
                   ) : (
                     filteredViews.map((view) => (
                       <TableRow key={view.id}>
-                        <TableCell className="font-mono text-xs">
-                          <span
-                            className="truncate block max-w-[100px]"
-                            title={view.id}
-                          >
-                            {truncateText(view.id, 15)}
-                          </span>
-                        </TableCell>
                         <TableCell>
                           <span
-                            className="truncate block max-w-[200px]"
-                            title={view.user_name || "Guest"}
+                            className="truncate block max-w-[240px]"
+                            title={view.user_name || "Guest visitor"}
                           >
                             {view.user_name || (
-                              <span className="text-muted-foreground">Guest</span>
+                              <span className="text-muted-foreground">Guest visitor</span>
                             )}
                           </span>
                         </TableCell>
-                        <TableCell>
-                          <span
-                            className="truncate block max-w-[200px] font-mono text-xs"
-                            title={view.session_id || "—"}
-                          >
-                            {view.session_id
-                              ? truncateText(view.session_id, 25)
-                              : "—"}
-                          </span>
+                        <TableCell className="text-muted-foreground">
+                          {view.user_id ? "Signed in" : "Guest"}
                         </TableCell>
                         <TableCell>
                           <span

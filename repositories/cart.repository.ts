@@ -468,6 +468,24 @@ export async function listCartsForAdmin(
   try {
     const supabase = createSupabaseAdminClient();
     const q = params.q?.trim() ?? "";
+    const safeQ = q.replace(/[%_,.()\\]/g, "").slice(0, 64);
+    const qIsUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        safeQ,
+      );
+
+    // Admins search carts by customer name (ids are no longer shown).
+    let matchingUserIds: string[] = [];
+    if (safeQ && !qIsUuid) {
+      const { data: matches } = await supabase
+        .from("profiles")
+        .select("user_id")
+        .ilike("full_name", `%${safeQ}%`)
+        .limit(200);
+      matchingUserIds = ((matches ?? []) as Array<{ user_id: string }>).map(
+        (row) => row.user_id,
+      );
+    }
 
     const buildQuery = () => {
       let query = supabase
@@ -485,15 +503,14 @@ export async function listCartsForAdmin(
         .order("created_at", { ascending: false });
 
       if (q) {
-        const safe = q.replace(/[%_,.()\\]/g, "").slice(0, 64);
-        const isUuid =
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-            safe,
+        if (qIsUuid) {
+          query = query.or(`id.eq.${safeQ},session_id.eq.${safeQ}`);
+        } else if (safeQ && matchingUserIds.length > 0) {
+          query = query.or(
+            `user_id.in.(${matchingUserIds.join(",")}),session_id.ilike.%${safeQ}%`,
           );
-        if (isUuid) {
-          query = query.or(`id.eq.${safe},session_id.eq.${safe}`);
-        } else if (safe) {
-          query = query.ilike("session_id", `%${safe}%`);
+        } else if (safeQ) {
+          query = query.ilike("session_id", `%${safeQ}%`);
         }
       }
 
@@ -596,7 +613,7 @@ export async function listCartsForAdmin(
         total: 0,
       };
       const userName = cart.user_id
-        ? profileMap.get(cart.user_id) || `User ${cart.user_id}`
+        ? profileMap.get(cart.user_id) || "Registered customer"
         : "Guest";
 
       return {

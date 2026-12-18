@@ -45,10 +45,8 @@ interface ProductViewAggregate {
 }
 
 const MAX_CHARS = {
-  id: 12,
   product_name: 30,
   user_name: 20,
-  session_id: 20,
 };
 
 function filterViews(
@@ -422,20 +420,19 @@ export function ProductViewsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>ID</TableHead>
               <TableHead>Product</TableHead>
               {marketingFilter !== "all" && (
                 <TableHead className="text-center">View Count</TableHead>
               )}
-              <TableHead>User</TableHead>
-              <TableHead>Session ID</TableHead>
+              <TableHead>Viewer</TableHead>
+              <TableHead>Type</TableHead>
               <TableHead>Viewed At</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredViews.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={marketingFilter !== "all" ? 6 : 5} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={marketingFilter !== "all" ? 5 : 4} className="text-center text-muted-foreground py-8">
                   {hasActiveFilters
                     ? "No product views found matching the filters."
                     : "No product views found."}
@@ -444,11 +441,6 @@ export function ProductViewsTable({
             ) : (
               filteredViews.map((view) => (
                 <TableRow key={view.id}>
-                  <TableCell className="font-mono text-xs">
-                    <div className="max-w-[120px] truncate" title={view.id}>
-                      {truncateText(view.id, MAX_CHARS.id)}
-                    </div>
-                  </TableCell>
                   <TableCell>
                     <div className="max-w-[300px] truncate" title={view.product_name}>
                       {truncateText(view.product_name, MAX_CHARS.product_name)}
@@ -460,18 +452,19 @@ export function ProductViewsTable({
                     </TableCell>
                   )}
                   <TableCell>
-                    <div className="max-w-[200px] truncate" title={view.user_name || "Guest"}>
-                      {view.user_id
-                        ? truncateText(view.user_name, MAX_CHARS.user_name)
-                        : "Guest"}
+                    <div
+                      className="max-w-[200px] truncate"
+                      title={view.user_id ? view.user_name || "Signed-in customer" : "Guest visitor"}
+                    >
+                      {view.user_id ? (
+                        truncateText(view.user_name || "Signed-in customer", MAX_CHARS.user_name)
+                      ) : (
+                        <span className="text-muted-foreground">Guest visitor</span>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    <div className="max-w-[200px] truncate" title={view.session_id || "—"}>
-                      {view.session_id
-                        ? truncateText(view.session_id, MAX_CHARS.session_id)
-                        : "—"}
-                    </div>
+                  <TableCell className="text-muted-foreground">
+                    {view.user_id ? "Signed in" : "Guest"}
                   </TableCell>
                   <TableCell className="text-sm">
                     {formatViewedAtShort(view.viewed_at)}

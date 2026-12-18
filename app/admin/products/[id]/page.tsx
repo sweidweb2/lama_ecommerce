@@ -356,10 +356,6 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Product ID</label>
-                  <p className="text-sm font-mono mt-1 truncate break-all">{product.id}</p>
-                </div>
-                <div>
                   <label className="text-sm font-medium text-muted-foreground">Created At</label>
                   <p className="text-sm mt-1">
                     {new Date(product.created_at).toLocaleDateString()}

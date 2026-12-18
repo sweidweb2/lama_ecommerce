@@ -13,6 +13,8 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import { decryptOrderId, encryptOrderId } from '@/lib/utils/encryption'
 import type { OrderItem, Payment, Shipment } from '@/types/order'
 import { getAdminOrderDetails } from '@/services/order.service'
+import { getProfileByUserId } from '@/repositories/profile.repository'
+import { formatShortOrderId } from '@/lib/orders/order-display'
 import { getOrderDeletedItemsService } from '@/services/force_delete.service'
 import { DeletedItemsNotice } from '@/components/admin/order/DeletedItemsNotice'
 import {
@@ -75,6 +77,8 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
   }
 
   const { order, items: orderItems, payment, shipment } = details
+  const customerProfile = order.user_id ? await getProfileByUserId(order.user_id) : null
+  const orderCode = `#${formatShortOrderId(order.id)}`
 
   const address = order.address_snapshot as {
     country?: string
@@ -91,8 +95,7 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
             { label: "Admin", href: "/admin" },
             { label: "Orders", href: "/admin/orders" },
             {
-              label: `${order.id.slice(0, 8)}...`,
-              className: "font-mono text-xs",
+              label: `Order ${orderCode}`,
             },
           ]}
         />
@@ -149,16 +152,24 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Order ID</label>
-                  <p className="text-sm font-mono mt-1 truncate" title={order.id}>{order.id}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Order code</label>
+                  <p className="text-sm font-mono mt-1">{orderCode}</p>
+                  <p className="text-xs text-muted-foreground">
+                    The code the customer sees in their confirmation email and order page.
+                  </p>
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">User</label>
+                  <label className="text-sm font-medium text-muted-foreground">Customer</label>
                   {order.user_id ? (
-                    <p className="text-sm mt-1 truncate" title={order.user_id}>User ID: {order.user_id}</p>
+                    <p className="text-sm mt-1 truncate">
+                      {customerProfile?.full_name || "Registered customer"}
+                    </p>
                   ) : (
-                    <p className="text-sm mt-1 text-muted-foreground">Guest</p>
+                    <p className="text-sm mt-1 text-muted-foreground">Guest (checked out without an account)</p>
+                  )}
+                  {order.email && (
+                    <p className="text-xs text-muted-foreground truncate">{order.email}</p>
                   )}
                 </div>
 
@@ -282,7 +293,7 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
                 </div>
                 {payment?.transaction_id && (
                   <div className="pt-2 border-t">
-                    <p className="text-xs text-muted-foreground">Transaction ID</p>
+                    <p className="text-xs text-muted-foreground">Payment reference</p>
                     <p className="text-sm font-mono truncate" title={payment.transaction_id}>{payment.transaction_id}</p>
                   </div>
                 )}

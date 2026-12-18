@@ -249,7 +249,7 @@ export function OrdersTable({ orders }: OrdersTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[15%]">Order ID</TableHead>
+              <TableHead className="w-[15%]">Order</TableHead>
               <TableHead className="w-[15%]">Date</TableHead>
               <TableHead className="w-[12%]">Total</TableHead>
               <TableHead className="w-[15%]">Status</TableHead>
@@ -280,10 +280,7 @@ export function OrdersTable({ orders }: OrdersTableProps) {
                 return (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium w-[15%]">
-                      <span
-                        className="block max-w-[120px] truncate"
-                        title={order.id}
-                      >
+                      <span className="block max-w-[120px] truncate">
                         #{formattedOrderId}
                       </span>
                     </TableCell>

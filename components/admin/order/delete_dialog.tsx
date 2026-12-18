@@ -6,6 +6,7 @@ import {
   toAdminActionResult,
 } from "@/components/admin/shared/admin-delete-dialog"
 import { deleteOrderAction } from "@/actions/order"
+import { formatShortOrderId } from "@/lib/orders/order-display"
 
 interface DeleteOrderDialogProps {
   order: {
@@ -39,7 +40,7 @@ export function DeleteOrderDialog({ order, onDelete, showText = false, redirectA
         <>
           <p>
             Are you sure you want to delete order{" "}
-            <span className="font-semibold text-foreground">{order.id.slice(0, 8)}...</span>?
+            <span className="font-semibold text-foreground">#{formatShortOrderId(order.id)}</span>?
           </p>
           <p>
             This permanently deletes the order, its line items, payments, and

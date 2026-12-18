@@ -23,13 +23,13 @@ import Link from "@/components/ui/link"
 import { EditOrderDialog, type AdminOrder } from "./edit_form"
 import { X, ChevronLeft, ChevronRight, Eye } from "lucide-react"
 import { formatPrice, formatDate, truncateText } from "@/lib/utils"
+import { formatShortOrderId } from "@/lib/orders/order-display"
 import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
 } from "@/lib/constants/order-status"
 
 const MAX_CHARS = {
-  id: 10,
   user: 24,
 } as const
 
@@ -243,8 +243,8 @@ export function OrdersTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Order ID</TableHead>
-              <TableHead>User</TableHead>
+              <TableHead>Order</TableHead>
+              <TableHead>Customer</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Payment</TableHead>
               <TableHead>Total</TableHead>
@@ -264,7 +264,8 @@ export function OrdersTable({
                 const href = getOrderHref(order)
                 const userLabel =
                   order.userName ||
-                  (order.user_id ? `User ${order.user_id}` : "Guest")
+                  order.email ||
+                  (order.user_id ? "Registered customer" : "Guest")
 
                 return (
                   <TableRow
@@ -282,9 +283,7 @@ export function OrdersTable({
                     aria-label={`View order ${order.id}`}
                   >
                     <TableCell className="font-medium font-mono text-xs">
-                      <span title={order.id}>
-                        {truncateText(order.id, MAX_CHARS.id)}
-                      </span>
+                      #{formatShortOrderId(order.id)}
                     </TableCell>
                     <TableCell>
                       <span
