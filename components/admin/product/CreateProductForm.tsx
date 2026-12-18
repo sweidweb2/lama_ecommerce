@@ -24,9 +24,17 @@ import type { CreateProductActionResult } from "@/actions/product";
 import {
   ProductVariantsRepeater,
   createEmptyVariantDraft,
+  type VariantChoice,
   type VariantDraftRow,
   type VariantFieldErrors,
 } from "@/components/admin/product/ProductVariantsRepeater";
+import {
+  EditionsDraftSection,
+  type EditionDraftRow,
+  type EditionFieldErrors,
+} from "@/components/admin/product/EditionsDraftSection";
+import { resolveEditionPrice } from "@/lib/pricing/variant-price";
+import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition";
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
   MAX_SERVER_ACTION_UPLOAD_LABEL,
@@ -43,7 +51,7 @@ interface CreateProductFormProps {
 
 type ProductFieldKey = Exclude<
   keyof CreateProductWithVariantsSchemaInput,
-  "variants"
+  "variants" | "editions"
 >;
 
 export function CreateProductForm({
@@ -73,6 +81,24 @@ export function CreateProductForm({
     Record<number, VariantFieldErrors>
   >({});
   const [variantsFormError, setVariantsFormError] = useState<string | undefined>();
+  const [editions, setEditions] = useState<EditionDraftRow[]>([]);
+  const [mainLabel, setMainLabel] = useState("");
+  const [editionErrors, setEditionErrors] = useState<Record<number, EditionFieldErrors>>({});
+
+  // Removing an edition also removes it from the variant rows that chose it.
+  const handleEditionsChange = (next: EditionDraftRow[]) => {
+    const keys = new Set(next.map((edition) => edition.key));
+    setEditions(next);
+    setVariants((rows) =>
+      rows.map((row) => {
+        const kept = row.edition_keys.filter(
+          (key) => key === MAIN_EDITION_KEY || keys.has(key),
+        );
+        return kept.length === row.edition_keys.length ? row : { ...row, edition_keys: kept };
+      }),
+    );
+    setEditionErrors({});
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -93,7 +119,16 @@ export function CreateProductForm({
       is_featured: isFeatured,
       is_trending: isTrending,
       is_active: isActive,
+      main_edition_label: editions.length > 0 ? mainLabel.trim() || null : null,
+      editions: editions.map((edition) => ({
+        key: edition.key,
+        name: edition.name.trim(),
+        description: edition.description.trim() || null,
+        price: edition.price.trim() === "" ? null : Number(edition.price),
+        allow_free: edition.allowFree,
+      })),
       variants: variants.map((row) => ({
+        edition_keys: editions.length > 0 ? row.edition_keys : [],
         color: row.color.trim(),
         size: row.size.trim(),
         material: row.material.trim(),
@@ -110,10 +145,24 @@ export function CreateProductForm({
     if (!parsed.success) {
       const fieldErrors: Partial<Record<ProductFieldKey, string>> = {};
       const nextVariantErrors: Record<number, VariantFieldErrors> = {};
+      const nextEditionErrors: Record<number, EditionFieldErrors> = {};
       let nextVariantsFormError: string | undefined;
 
       for (const issue of parsed.error.issues) {
         const [head, index, field] = issue.path;
+        if (head === "editions") {
+          if (typeof index === "number") {
+            const key = (typeof field === "string" ? field : "name") as keyof EditionFieldErrors;
+            const row = nextEditionErrors[index] ?? {};
+            if (!row[key]) {
+              row[key] = issue.message;
+              nextEditionErrors[index] = row;
+            }
+          } else if (!nextVariantsFormError) {
+            nextVariantsFormError = issue.message;
+          }
+          continue;
+        }
         if (head === "variants") {
           if (typeof index === "number" && typeof field === "string") {
             const row = nextVariantErrors[index] ?? {};
@@ -135,6 +184,7 @@ export function CreateProductForm({
 
       setErrors(fieldErrors);
       setVariantErrors(nextVariantErrors);
+      setEditionErrors(nextEditionErrors);
       setVariantsFormError(nextVariantsFormError);
       toast.error("Please fix the highlighted errors and try again.");
       return;
@@ -142,6 +192,7 @@ export function CreateProductForm({
 
     setErrors({});
     setVariantErrors({});
+    setEditionErrors({});
     setVariantsFormError(undefined);
 
     const form = e.currentTarget;
@@ -192,6 +243,8 @@ export function CreateProductForm({
       formData.set("is_trending", parsed.data.is_trending ? "true" : "false");
       formData.set("is_active", parsed.data.is_active ? "true" : "false");
       formData.set("variants", JSON.stringify(parsed.data.variants));
+      formData.set("editions", JSON.stringify(parsed.data.editions));
+      formData.set("main_edition_label", parsed.data.main_edition_label ?? "");
 
       for (let i = 0; i < variants.length; i += 1) {
         const file = variants[i]?.imageFile;
@@ -225,7 +278,11 @@ export function CreateProductForm({
         return;
       }
 
-      toast.success("Product and variants created successfully!");
+      toast.success(
+        editions.length > 0
+          ? "Product, editions and variants created successfully!"
+          : "Product and variants created successfully!",
+      );
       router.push(`/admin/products/${result.encryptedId}`);
 
       setName("");
@@ -239,6 +296,8 @@ export function CreateProductForm({
       setIsTrending(false);
       setIsActive(true);
       setVariants([createEmptyVariantDraft()]);
+      setEditions([]);
+      setMainLabel("");
     } catch (error) {
       toast.error("Failed to create product");
       console.error("Error creating product:", error);
@@ -248,6 +307,21 @@ export function CreateProductForm({
   };
 
   const productPriceNumber = price ? Number(price) : 0;
+  const basePrice = Number.isFinite(productPriceNumber) ? productPriceNumber : 0;
+  const variantChoices: VariantChoice[] =
+    editions.length > 0
+      ? [
+          { key: MAIN_EDITION_KEY, name: mainEditionLabel(mainLabel), price: basePrice, isMain: true },
+          ...editions.map((edition, index) => ({
+            key: edition.key,
+            name: edition.name.trim() || `Edition ${index + 1}`,
+            price: resolveEditionPrice(
+              edition.price.trim() === "" ? null : Number(edition.price),
+              basePrice,
+            ),
+          })),
+        ]
+      : [];
 
   return (
     <div className="space-y-6">
@@ -470,8 +544,20 @@ export function CreateProductForm({
           </div>
         </div>
 
+        <EditionsDraftSection
+          editions={editions}
+          mainLabel={mainLabel}
+          productPrice={basePrice}
+          errorsByIndex={editionErrors}
+          mainLabelError={errors.main_edition_label}
+          disabled={isSubmitting}
+          onEditionsChange={handleEditionsChange}
+          onMainLabelChange={setMainLabel}
+        />
+
         <ProductVariantsRepeater
           variants={variants}
+          choices={variantChoices}
           errorsByIndex={variantErrors}
           formError={variantsFormError}
           productPrice={

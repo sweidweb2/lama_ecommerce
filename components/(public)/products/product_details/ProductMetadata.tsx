@@ -65,19 +65,17 @@ export function ProductMetadata({ sku, slug }: ProductMetadataProps) {
         )}
 
         <div className="flex items-center justify-between">
-          <span className="text-muted-foreground">Product ID:</span>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs">{slug}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleCopyLink}
-              className="h-6 w-6 p-0"
-            >
-              <Copy className="h-3 w-3" />
-            </Button>
-          </div>
+          <span className="text-muted-foreground">Share:</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleCopyLink}
+            className="h-7 gap-1.5 px-2 text-xs"
+          >
+            <Copy className="h-3 w-3" />
+            Copy link
+          </Button>
         </div>
       </div>
     </div>

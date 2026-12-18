@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ConfirmDialog } from "@/components/common/ConfirmDialog"
 import { Button } from "@/components/ui/button"
 import { Trash2 } from "lucide-react"
 import { deleteProductVariantAction } from "@/actions/product"
@@ -75,15 +75,13 @@ export function DeleteVariantDialog({ variant, productName }: DeleteVariantDialo
         <Trash2 className="h-4 w-4" />
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Product Variant</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 text-sm text-muted-foreground mt-2">
-            <p>
-              Are you sure you want to delete this variant?
-            </p>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Delete Product Variant"
+        description={
+          <>
+            <p>Are you sure you want to delete this variant?</p>
             <p className="font-semibold text-foreground">{variantDescription}</p>
             <p>
               This action cannot be undone. Variants with order history, cart
@@ -93,40 +91,26 @@ export function DeleteVariantDialog({ variant, productName }: DeleteVariantDialo
             {error && (
               <p className="text-sm text-destructive font-medium">{error}</p>
             )}
-          </div>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              className="mr-auto text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() => {
-                setOpen(false)
-                setForceOpen(true)
-              }}
-              disabled={isDeleting}
-            >
-              Force delete…
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDelete}
-              loading={isDeleting}
-              className="!bg-red-600 !hover:bg-red-700 !text-white"
-            >
-              Delete Variant
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+        confirmLabel="Delete Variant"
+        loading={isDeleting}
+        onConfirm={handleDelete}
+        footerStart={
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => {
+              setOpen(false)
+              setForceOpen(true)
+            }}
+            disabled={isDeleting}
+          >
+            Force delete…
+          </Button>
+        }
+      />
 
       <ForceDeleteDialog
         target={{ kind: "variant", variantId: variant.id }}

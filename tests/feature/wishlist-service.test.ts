@@ -118,7 +118,7 @@ describe("wishlist.service", () => {
     );
     await expect(
       toggleWishlistForSession(userSession, variantId),
-    ).resolves.toEqual({ success: true });
+    ).resolves.toEqual({ success: true, inWishlist: false });
     expect(removeWishlistItemByVariantForSession).toHaveBeenCalledWith(
       userSession,
       variantId,
@@ -134,7 +134,7 @@ describe("wishlist.service", () => {
     );
     await expect(
       toggleWishlistForSession(guestSession, variantId),
-    ).resolves.toEqual({ success: true });
+    ).resolves.toEqual({ success: true, inWishlist: true });
     expect(insertWishlistItemForSession).toHaveBeenCalledWith(
       guestSession,
       variantId,

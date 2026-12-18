@@ -43,7 +43,7 @@ export function ProductViewDetailsDialog({
         variant="ghost"
         size="icon"
         onClick={() => setOpen(true)}
-        aria-label={`View details for product view ${view.id}`}
+        aria-label={`View details of ${view.user_name || "guest"} viewing ${view.product_name || "this product"}`}
       >
         <MessageSquare className="h-4 w-4" />
       </Button>
@@ -85,49 +85,12 @@ export function ProductViewDetailsDialog({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">
-                  User Name
-                </p>
-                <p className="mt-1 text-foreground">
-                  {view.user_name || "Guest / Anonymous"}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">
-                  User ID
-                </p>
-                <p className="mt-1 font-mono text-xs break-all text-foreground">
-                  {view.user_id || "—"}
-                </p>
-              </div>
-            </div>
-
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Session ID
+                Viewer
               </p>
-              <p className="mt-1 font-mono text-xs break-all text-foreground">
-                {view.session_id || "—"}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                View ID
-              </p>
-              <p className="mt-1 font-mono text-xs break-all text-foreground">
-                {view.id}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Product ID
-              </p>
-              <p className="mt-1 font-mono text-xs break-all text-foreground">
-                {view.product_id}
+              <p className="mt-1 text-foreground">
+                {view.user_name || (isGuest ? "Guest visitor (not signed in)" : "Signed-in customer")}
               </p>
             </div>
           </div>

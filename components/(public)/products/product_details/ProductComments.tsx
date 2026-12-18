@@ -17,6 +17,9 @@ import { createReviewAction } from '@/actions/review'
 import { useAuth } from '@/providers/AuthProvider'
 import { ROLES } from '@/lib/constants/roles'
 
+/** Items rendered at first; "Show more" adds the same amount again. */
+const LIST_PAGE_SIZE = 10
+
 interface ProductCommentsProps {
   productId: string
   productSlug: string
@@ -54,6 +57,7 @@ export function ProductComments({
   const [title, setTitle] = useState('')
   const [comment, setComment] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [shownCount, setShownCount] = useState(LIST_PAGE_SIZE)
 
   const ownReview = useMemo(() => {
     if (!viewerId) return null
@@ -282,7 +286,7 @@ export function ProductComments({
         <div>
           {visibleReviews.length > 0 ? (
             <div className="max-h-[600px] overflow-y-auto hide-scrollbar space-y-6 pr-2">
-              {visibleReviews.map((review) => {
+              {visibleReviews.slice(0, shownCount).map((review) => {
                 const isOwn = viewerId != null && review.user_id === viewerId
                 return (
                   <div
@@ -325,6 +329,17 @@ export function ProductComments({
                   </div>
                 )
               })}
+              {visibleReviews.length > shownCount && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setShownCount((n) => n + LIST_PAGE_SIZE)}
+                >
+                  Show more reviews ({visibleReviews.length - shownCount} more)
+                </Button>
+              )}
             </div>
           ) : (
             <div className="text-center py-12 text-muted-foreground">

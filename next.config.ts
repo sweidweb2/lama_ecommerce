@@ -8,6 +8,9 @@ const ContentSecurityPolicy = [
   "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  // Turbopack starts Web Workers (backup export) from a small blob: bootstrap
+  // that importScripts same-origin chunks; only workers may use blob:.
+  "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -38,6 +41,8 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    // AVIF first (smaller), WebP fallback for browsers without AVIF.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

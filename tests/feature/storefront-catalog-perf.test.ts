@@ -54,9 +54,11 @@ const publicCategories = [
   { id: "cat-2", slug: "shoes" },
 ];
 
+// Storefront product lists use the cookie-less public client too.
 vi.mock("@/lib/supabase/public", () => ({
   createSupabasePublicClient: () => ({
-    from: () => {
+    from: (table: string) => {
+      if (table !== "categories") return makeBuilder(table);
       const builder: Record<string, unknown> = {};
       for (const method of ["select", "eq", "order"]) {
         builder[method] = () => builder;

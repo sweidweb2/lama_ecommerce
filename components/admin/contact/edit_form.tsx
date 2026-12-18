@@ -16,7 +16,7 @@ import {
   updateContactUsAction,
   updateContactStatusAction,
 } from "@/actions/contact_us";
-import { CONTACT_US_FIELD_MAX } from "@/lib/validators/contact_us/create";
+import { CONTACT_US_FIELD_MAX } from "@/lib/constants/contact-us";
 import type { AdminContact } from "./create_form";
 
 const CONTACT_STATUSES = ["new", "read", "replied", "resolved"] as const;

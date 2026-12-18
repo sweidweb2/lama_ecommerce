@@ -307,34 +307,53 @@ export function ProductCustomization({
   const [isInWishlist, setIsInWishlist] = useState(false)
   const isProcessingWishlistRef = useRef(false)
 
+  // Known heart state per variant on this page: switching back to a variant
+  // already checked costs no request.
+  const wishlistStatusRef = useRef(new Map<string, boolean>())
+
   // Check wishlist status when variant changes
   useEffect(() => {
-    if (!selectedVariant?.id) {
+    const variantId = selectedVariant?.id
+    if (!variantId) {
       setIsInWishlist(false)
       return
     }
+
+    const known = wishlistStatusRef.current.get(variantId)
+    if (known !== undefined) {
+      setIsInWishlist(known)
+      return
+    }
+
+    // Quick clicks through sizes / colors cancel the request for the
+    // variant left behind, so an older answer can't overwrite a newer one.
+    const controller = new AbortController()
 
     const checkWishlistStatus = async () => {
       try {
         // API route (not Server Action) — avoids soft-refresh / scroll jump on PDP.
         const res = await fetch(
-          `/api/wishlist/status?customised_product_id=${encodeURIComponent(selectedVariant.id)}`,
-          { cache: "no-store" },
+          `/api/wishlist/status?customised_product_id=${encodeURIComponent(variantId)}`,
+          { cache: "no-store", signal: controller.signal },
         )
         if (!res.ok) return
         const result = (await res.json()) as {
           success?: boolean
           inWishlist?: boolean
         }
-        if (result.success) {
-          setIsInWishlist(Boolean(result.inWishlist))
+        if (result.success && !controller.signal.aborted) {
+          const inWishlist = Boolean(result.inWishlist)
+          wishlistStatusRef.current.set(variantId, inWishlist)
+          setIsInWishlist(inWishlist)
         }
       } catch (error) {
+        if (controller.signal.aborted) return
         console.error('Error checking wishlist status:', error)
       }
     }
 
-    checkWishlistStatus()
+    void checkWishlistStatus()
+    return () => controller.abort()
   }, [selectedVariant?.id])
 
   const handleWishlistToggle = async () => {
@@ -377,24 +396,13 @@ export function ProductCustomization({
         return
       }
 
-      // Success - verify the new state to ensure UI is in sync (API, not Server Action)
-      try {
-        const res = await fetch(
-          `/api/wishlist/status?customised_product_id=${encodeURIComponent(selectedVariant.id)}`,
-          { cache: "no-store" },
-        )
-        if (res.ok) {
-          const statusResult = (await res.json()) as {
-            success?: boolean
-            inWishlist?: boolean
-          }
-          if (statusResult.success) {
-            setIsInWishlist(Boolean(statusResult.inWishlist))
-          }
-        }
-      } catch (statusError) {
-        console.error('Error verifying wishlist status:', statusError)
-      }
+      // The action returns the new state: no second status request needed.
+      const nowInWishlist =
+        'inWishlist' in result && typeof result.inWishlist === 'boolean'
+          ? result.inWishlist
+          : !previousState
+      wishlistStatusRef.current.set(selectedVariant.id, nowInWishlist)
+      setIsInWishlist(nowInWishlist)
 
       // Show appropriate message
       toast.success(previousState ? 'Removed from wishlist' : 'Added to wishlist', {

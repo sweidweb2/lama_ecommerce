@@ -11,14 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,9 +34,17 @@ import type { BackupRow } from "@/repositories/backup.repository";
 import {
   EXTRACT_STEPS,
   type ExtractFormat,
+  type ExtractProgressEvent,
   type ExtractStepId,
-  type ExtractStreamEvent,
 } from "@/lib/validators/backup/extract";
+import {
+  ExtractServerError,
+  fetchExtractFile,
+} from "@/lib/backup/extract-stream";
+import type {
+  ExtractWorkerMessage,
+  ExtractWorkerRequest,
+} from "@/lib/backup/extract.worker";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -144,43 +146,29 @@ function DeleteBackupDialog({ backup }: { backup: BackupRow }) {
         <Trash2 className="h-4 w-4" />
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete leftover record</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 text-sm text-muted-foreground mt-2">
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Delete leftover record"
+        description={
+          <>
             <p>
               Delete metadata row{" "}
               <span className="font-semibold text-foreground">{backup.name}</span>?
             </p>
             <p>This only removes the list entry. It does not delete any SQL file.</p>
+          </>
+        }
+        confirmLabel="Delete"
+        loading={isDeleting}
+        onConfirm={handleDelete}
+      >
+        {error && (
+          <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive mt-4">
+            {error}
           </div>
-          {error && (
-            <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive mt-4">
-              {error}
-            </div>
-          )}
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDelete}
-              loading={isDeleting}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+      </ConfirmDialog>
     </>
   );
 }
@@ -350,12 +338,7 @@ export function BackupsTable({ backups }: BackupsTableProps) {
     }, delayMs);
   };
 
-  const downloadContent = (
-    parts: string[],
-    filename: string,
-    mimeType: string,
-  ) => {
-    const blob = new Blob(parts, { type: mimeType });
+  const downloadBlob = (blob: Blob, filename: string) => {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -366,6 +349,100 @@ export function BackupsTable({ backups }: BackupsTableProps) {
     window.URL.revokeObjectURL(url);
   };
 
+  const applyProgress = (event: ExtractProgressEvent) => {
+    setSteps((prev) => ({
+      ...prev,
+      [event.step]: {
+        status: event.status,
+        message: event.message,
+        current: event.current,
+        total: event.total,
+        table: event.table,
+      },
+    }));
+  };
+
+  /** The server reported an error mid-export: flag the step that was running. */
+  const markActiveStepError = (message: string) => {
+    setSteps((prev) => {
+      const next = { ...prev };
+      const activeId = EXTRACT_STEPS.find(
+        (step) => next[step.id].status === "active",
+      )?.id;
+      if (activeId) {
+        next[activeId] = {
+          ...next[activeId],
+          status: "error",
+          message,
+        };
+      }
+      return next;
+    });
+  };
+
+  /**
+   * Runs the export in a Web Worker (stream parsing and file assembly off
+   * the main thread). Falls back to the same code on the page when workers
+   * cannot be created.
+   */
+  const runExtract = (url: string): Promise<{ blob: Blob; filename: string }> => {
+    let worker: Worker | null = null;
+    try {
+      worker = new Worker(
+        new URL("../../../lib/backup/extract.worker.ts", import.meta.url),
+        { type: "module" },
+      );
+    } catch (error) {
+      console.warn("Extract worker unavailable, running on the page:", error);
+    }
+
+    if (!worker) {
+      return fetchExtractFile(url, { onProgress: applyProgress }).catch(
+        (error: unknown) => {
+          if (error instanceof ExtractServerError) {
+            markActiveStepError(error.message);
+          }
+          throw error;
+        },
+      );
+    }
+
+    const activeWorker = worker;
+    return new Promise((resolve, reject) => {
+      // The worker sends the export request itself, so until it has posted
+      // anything no request was made and the page can safely run it instead.
+      let heardFromWorker = false;
+      activeWorker.onmessage = (message: MessageEvent<ExtractWorkerMessage>) => {
+        heardFromWorker = true;
+        const data = message.data;
+        if (data.type === "progress") {
+          applyProgress(data.event);
+          return;
+        }
+        activeWorker.terminate();
+        if (data.type === "complete") {
+          resolve({ blob: data.blob, filename: data.filename });
+        } else {
+          if (data.fromServer) markActiveStepError(data.error);
+          reject(new Error(data.error));
+        }
+      };
+      activeWorker.onerror = (event) => {
+        activeWorker.terminate();
+        if (!heardFromWorker) {
+          console.warn("Extract worker failed to start, running on the page:", event.message);
+          fetchExtractFile(url, { onProgress: applyProgress }).then(resolve, (error: unknown) => {
+            if (error instanceof ExtractServerError) markActiveStepError(error.message);
+            reject(error);
+          });
+          return;
+        }
+        reject(new Error(event.message || "Extract worker failed"));
+      };
+      activeWorker.postMessage({ url } satisfies ExtractWorkerRequest);
+    });
+  };
+
   const handleExtractDatabase = async (format: ExtractFormat) => {
     setExtracting(true);
     setSelectedFormat(format);
@@ -373,104 +450,20 @@ export function BackupsTable({ backups }: BackupsTableProps) {
     setProgressOpen(true);
 
     try {
-      const response = await fetch(
-        `/api/admin/backups/extract?format=${format}`,
+      // Absolute URL: the worker runs from a blob: URL, where a relative
+      // path has no base to resolve against.
+      const { blob, filename } = await runExtract(
+        new URL(
+          `/api/admin/backups/extract?format=${format}`,
+          window.location.origin,
+        ).href,
       );
-
-      if (!response.ok) {
-        let message = "Failed to extract database";
-        try {
-          const error = await response.json();
-          message = error.error || message;
-        } catch {
-          // ignore parse errors
-        }
-        throw new Error(message);
-      }
-
-      if (!response.body) {
-        throw new Error("No response stream from extract API");
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let completed = false;
-      const parts: string[] = [];
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed) continue;
-
-          const event = JSON.parse(trimmed) as ExtractStreamEvent;
-
-          if (event.type === "chunk") {
-            parts.push(event.data);
-            continue;
-          }
-
-          if (event.type === "progress") {
-            setSteps((prev) => ({
-              ...prev,
-              [event.step]: {
-                status: event.status,
-                message: event.message,
-                current: event.current,
-                total: event.total,
-                table: event.table,
-              },
-            }));
-            continue;
-          }
-
-          if (event.type === "error") {
-            setProgressError(event.error);
-            setSteps((prev) => {
-              const next = { ...prev };
-              const activeId = EXTRACT_STEPS.find(
-                (step) => next[step.id].status === "active",
-              )?.id;
-              if (activeId) {
-                next[activeId] = {
-                  ...next[activeId],
-                  status: "error",
-                  message: event.error,
-                };
-              }
-              return next;
-            });
-            throw new Error(event.error);
-          }
-
-          if (event.type === "complete") {
-            downloadContent(
-              event.content !== undefined ? [event.content] : parts,
-              event.filename,
-              event.mimeType,
-            );
-            setFinished(true);
-            completed = true;
-            toast.success("Database extracted successfully", {
-              description: `Downloaded ${event.filename}`,
-            });
-            scheduleAutoClose();
-          }
-        }
-      }
-
-      if (!completed) {
-        throw new Error("Extract finished without a downloadable file");
-      }
+      downloadBlob(blob, filename);
+      setFinished(true);
+      toast.success("Database extracted successfully", {
+        description: `Downloaded ${filename}`,
+      });
+      scheduleAutoClose();
     } catch (error) {
       console.error("Error extracting database:", error);
       const message =

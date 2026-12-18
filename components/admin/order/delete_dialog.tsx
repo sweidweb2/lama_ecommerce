@@ -6,6 +6,7 @@ import {
   toAdminActionResult,
 } from "@/components/admin/shared/admin-delete-dialog"
 import { deleteOrderAction } from "@/actions/order"
+import { formatShortOrderId } from "@/lib/orders/order-display"
 
 interface DeleteOrderDialogProps {
   order: {
@@ -39,7 +40,7 @@ export function DeleteOrderDialog({ order, onDelete, showText = false, redirectA
         <>
           <p>
             Are you sure you want to delete order{" "}
-            <span className="font-semibold text-foreground">{order.id.slice(0, 8)}...</span>?
+            <span className="font-semibold text-foreground">#{formatShortOrderId(order.id)}</span>?
           </p>
           <p>
             This permanently deletes the order, its line items, payments, and
@@ -49,23 +50,16 @@ export function DeleteOrderDialog({ order, onDelete, showText = false, redirectA
         </>
       }
       onConfirm={async () => {
-        try {
-          if (onDelete) {
-            await onDelete(order.id)
-            return { success: true as const }
-          }
-
-          const result = toAdminActionResult(
-            await deleteOrderAction(order.id),
-            "Failed to delete order",
-          )
-          if (!result.success) return result
-        } catch (e) {
-          return {
-            success: false as const,
-            error: e instanceof Error ? e.message : "Failed to delete order",
-          }
+        if (onDelete) {
+          await onDelete(order.id)
+          return { success: true as const }
         }
+
+        const result = toAdminActionResult(
+          await deleteOrderAction(order.id),
+          "Failed to delete order",
+        )
+        if (!result.success) return result
 
         if (redirectAfterDelete) {
           router.push("/admin/orders")

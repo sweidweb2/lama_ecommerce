@@ -5,7 +5,7 @@ import {
   updateBrandAction,
   deleteBrandAction,
 } from "@/actions/brand"
-import { ProductsSectionBreadcrumbs } from "@/components/admin/AdminBreadcrumbs"
+import { ProductsSectionBreadcrumbs } from "@/components/common/Breadcrumbs"
 
 export default async function AdminBrandsPage() {
   const brands = await getBrandsService()

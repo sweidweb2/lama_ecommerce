@@ -287,8 +287,8 @@ export function SignupForm() {
                         className={cn(
                           "text-xs font-medium capitalize",
                           passwordStrength.strength === "weak" && "text-destructive",
-                          passwordStrength.strength === "medium" && "text-yellow-600 dark:text-yellow-500",
-                          passwordStrength.strength === "strong" && "text-green-600 dark:text-green-500"
+                          passwordStrength.strength === "medium" && "text-yellow-600",
+                          passwordStrength.strength === "strong" && "text-green-600"
                         )}
                       >
                         {passwordStrength.strength}

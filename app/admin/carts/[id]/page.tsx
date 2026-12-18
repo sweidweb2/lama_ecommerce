@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/utils";
 import { decryptOrderId } from "@/lib/utils/encryption";
 import { getCartWithItemsForAdminService } from "@/services/cart.service";
 import { CartDetailsSidebar } from "@/components/admin/cart/CartDetailsSidebar";
-import { CartDetailsBreadcrumbs } from "@/components/admin/cart/CartDetailsBreadcrumbs";
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { CartItemsTable, type CartItem } from "@/components/admin/cart/CartItemsTable";
 import { AddCartItemDialog } from "@/components/admin/cart/AddCartItemDialog";
 import { SubmitCartButton } from "@/components/admin/cart/submit_cart_button";
@@ -83,7 +83,19 @@ export default async function CartDetailsPage({
 
   return (
     <div>
-      <CartDetailsBreadcrumbs cartId={cart.id} />
+      <div className="container mx-auto px-4 py-4 md:py-6">
+        <Breadcrumbs
+          items={[
+            { label: "Admin", href: "/admin" },
+            { label: "Carts", href: "/admin/carts" },
+            {
+              label: cart.user_id
+                ? `${profile?.full_name || "Customer"}'s cart`
+                : "Guest cart",
+            },
+          ]}
+        />
+      </div>
       <div className="container mx-auto px-4 py-6">
         <div className="space-y-6">
           {/* Header */}
@@ -107,38 +119,23 @@ export default async function CartDetailsPage({
               <CardContent className="space-y-4">
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">
-                    Cart ID
+                    Customer
                   </label>
-                  <p className="text-sm font-mono mt-1">{cart.id}</p>
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">
-                    User
-                  </label>
-                  {profile ? (
+                  {cart.user_id ? (
                     <div className="mt-1">
-                      <p className="text-sm font-medium">{profile.full_name || "Unknown"}</p>
-                      {cart.user_id && (
-                        <p className="text-xs text-muted-foreground">
-                          User ID: {cart.user_id}
-                        </p>
-                      )}
+                      <p className="text-sm font-medium">
+                        {profile?.full_name || "Registered customer"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Signed-in account</p>
                     </div>
-                  ) : cart.user_id ? (
-                    <p className="text-sm mt-1">User ID: {cart.user_id}</p>
                   ) : (
-                    <p className="text-sm mt-1 text-muted-foreground">Guest</p>
+                    <div className="mt-1">
+                      <p className="text-sm font-medium">Guest</p>
+                      <p className="text-xs text-muted-foreground">
+                        Shopping without an account on this browser
+                      </p>
+                    </div>
                   )}
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">
-                    Session ID
-                  </label>
-                  <p className="text-sm font-mono mt-1">
-                    {cart.session_id ? cart.session_id : <span className="text-muted-foreground">—</span>}
-                  </p>
                 </div>
 
                 <div className="flex gap-4">

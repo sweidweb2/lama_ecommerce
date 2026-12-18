@@ -9,11 +9,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Edit } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
-import { updateProductVariantAction } from "@/actions/product"
+import {
+  copyProductVariantToEditionsAction,
+  updateProductVariantAction,
+} from "@/actions/product"
 import { z } from "zod"
 import { updateProductVariantSchema } from "@/lib/validators/product_variant/update"
 import { COLOR_PALETTE } from "@/lib/constants/color-palette"
-import { ChromePicker } from "react-color"
+import { ChromePicker } from "@/components/ui/lazy-chrome-picker"
 import { CustomColorInput } from "@/components/admin/product/CustomColorInput"
 import { toast } from "sonner"
 import type { ProductVariant } from "./VariantsTable"
@@ -60,6 +63,8 @@ export function EditVariantDialog({
   ]
   // MAIN_EDITION_KEY or an edition id.
   const [editionId, setEditionId] = useState<string>(MAIN_EDITION_KEY)
+  // Extra choices to copy this variant into after saving (one new row each).
+  const [copyTargetIds, setCopyTargetIds] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
@@ -122,6 +127,7 @@ export function EditVariantDialog({
       setSkuVariant(variant.sku_variant || "")
       setPriceOverride(variant.price_override?.toString() || "")
       setEditionId(variant.edition_id ?? MAIN_EDITION_KEY)
+      setCopyTargetIds([])
       setErrors({})
       setFormError(null)
     }
@@ -210,6 +216,24 @@ export function EditVariantDialog({
           setErrors({ quantity_stock: result.error })
         }
         toast.error(result.error)
+        return
+      }
+
+      const copyIds = copyTargetIds.filter((id) => id !== editionId)
+      if (hasEditions && copyIds.length > 0) {
+        const copied = await copyProductVariantToEditionsAction(variant.id, copyIds)
+        router.refresh()
+        if (!copied.success) {
+          // The edit is saved; only the copies failed, so keep the dialog open.
+          const message = `Variant updated, but it couldn't be added to the other options: ${copied.error}`
+          setFormError(message)
+          toast.error(message)
+          return
+        }
+        toast.success(
+          `Variant updated and added to ${copied.count} more option${copied.count === 1 ? "" : "s"}`,
+        )
+        setOpen(false)
         return
       }
 
@@ -302,6 +326,7 @@ export function EditVariantDialog({
                         aria-checked={isSelected}
                         onClick={() => {
                           setEditionId(edition.id)
+                          setCopyTargetIds((current) => current.filter((id) => id !== edition.id))
                           setErrors((current) => ({ ...current, edition_id: undefined }))
                         }}
                         className={cn(
@@ -373,6 +398,60 @@ export function EditVariantDialog({
                     )}
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground" data-testid="variant-single-edition-note">
+                  A variant belongs to one option. Picking another option above moves it. To sell
+                  the same variant in more options, tick them below and a copy is added to each.
+                </p>
+              </div>
+            )}
+
+            {hasEditions && choices.length > 1 && (
+              <div className="space-y-2" data-testid="variant-copy-targets">
+                <Label>Also add to</Label>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Also add to">
+                  {choices
+                    .filter((choice) => choice.id !== editionId)
+                    .map((choice) => {
+                      const isChecked = copyTargetIds.includes(choice.id)
+                      return (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={isChecked}
+                          onClick={() =>
+                            setCopyTargetIds((current) =>
+                              current.includes(choice.id)
+                                ? current.filter((id) => id !== choice.id)
+                                : [...current, choice.id],
+                            )
+                          }
+                          className={cn(
+                            "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                            isChecked
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border hover:border-primary/50",
+                          )}
+                        >
+                          <span className="block font-medium">
+                            {choice.name}
+                            {choice.id === MAIN_EDITION_KEY && (
+                              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                (main)
+                              </span>
+                            )}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {formatPrice(choice.price)}
+                          </span>
+                        </button>
+                      )
+                    })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Each copy gets this variant&apos;s color, size, material and stock, the price
+                  of its option, and a matching SKU when one can be made (otherwise no SKU).
+                </p>
               </div>
             )}
 

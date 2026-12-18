@@ -10,15 +10,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableWrapper } from "@/components/admin/table-wrapper"
-import { X, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import { EditVariantDialog } from "./EditVariantDialog"
 import { DeleteVariantDialog } from "./DeleteVariantDialog"
@@ -62,37 +56,34 @@ export function VariantsTable({
     () => new Map(editions.map((edition) => [edition.id, edition])),
     [editions],
   )
-  const [editionFilter, setEditionFilter] = useState<string>("all")
-  const [colorFilter, setColorFilter] = useState<string>("all")
-  const [sizeFilter, setSizeFilter] = useState<string>("all")
-  const [stockFilter, setStockFilter] = useState<string>("all")
+  // "all", MAIN_EDITION_KEY, or an edition id.
+  const [editionTab, setEditionTab] = useState<string>("all")
   const [currentPage, setCurrentPage] = useState(1)
 
-  // Get unique values for filters
-  const uniqueColors = useMemo(() => {
-    const colors = variants.map(v => v.color).filter(Boolean) as string[]
-    return Array.from(new Set(colors)).sort()
+  // Variant count per tab (main product and each edition).
+  const countByEdition = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const variant of variants) {
+      const key = variant.edition_id ?? MAIN_EDITION_KEY
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
   }, [variants])
 
-  const uniqueSizes = useMemo(() => {
-    const sizes = variants.map(v => v.size).filter(Boolean) as string[]
-    return Array.from(new Set(sizes)).sort()
-  }, [variants])
-
-  // Filter variants (on full variants data)
+  // Variants of the selected tab.
   const filteredVariants = useMemo(() => {
-    return variants.filter((variant) => {
-      const matchesEdition =
-        editionFilter === "all" ||
-        (variant.edition_id ?? MAIN_EDITION_KEY) === editionFilter
-      const matchesColor = colorFilter === "all" || variant.color === colorFilter
-      const matchesSize = sizeFilter === "all" || variant.size === sizeFilter
-      const matchesStock = stockFilter === "all" || 
-        (stockFilter === "in_stock" ? variant.quantity_stock > 0 : variant.quantity_stock === 0)
-      
-      return matchesEdition && matchesColor && matchesSize && matchesStock
-    })
-  }, [variants, editionFilter, colorFilter, sizeFilter, stockFilter])
+    if (editionTab === "all") return variants
+    return variants.filter(
+      (variant) => (variant.edition_id ?? MAIN_EDITION_KEY) === editionTab,
+    )
+  }, [variants, editionTab])
+
+  // The Edition column only adds information on the "All" tab.
+  const showEditionColumn = hasEditions && editionTab === "all"
+  const selectedTabName =
+    editionTab === MAIN_EDITION_KEY
+      ? mainName
+      : editionById.get(editionTab)?.name ?? ""
 
   // Calculate pagination
   const maxVariantsToShow = MAX_PAGES * VARIANTS_PER_PAGE
@@ -100,7 +91,6 @@ export function VariantsTable({
     return filteredVariants.slice(0, maxVariantsToShow)
   }, [filteredVariants, maxVariantsToShow])
 
-  const totalFilteredVariants = filteredVariants.length
   const totalPages = useMemo(() => {
     return Math.min(
       Math.ceil(limitedFilteredVariants.length / VARIANTS_PER_PAGE),
@@ -115,38 +105,8 @@ export function VariantsTable({
     return limitedFilteredVariants.slice(startIndex, endIndex)
   }, [limitedFilteredVariants, currentPage])
 
-  const handleFilterChange = (
-    value: string,
-    type: "edition" | "color" | "size" | "stock",
-  ) => {
-    switch (type) {
-      case "edition":
-        setEditionFilter(value)
-        break
-      case "color":
-        setColorFilter(value)
-        break
-      case "size":
-        setSizeFilter(value)
-        break
-      case "stock":
-        setStockFilter(value)
-        break
-    }
-    setCurrentPage(1)
-  }
-
-  const hasActiveFilters =
-    editionFilter !== "all" ||
-    colorFilter !== "all" ||
-    sizeFilter !== "all" ||
-    stockFilter !== "all"
-
-  const clearFilters = () => {
-    setEditionFilter("all")
-    setColorFilter("all")
-    setSizeFilter("all")
-    setStockFilter("all")
+  const handleTabChange = (value: string) => {
+    setEditionTab(value)
     setCurrentPage(1)
   }
 
@@ -165,97 +125,38 @@ export function VariantsTable({
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="flex flex-wrap gap-4 items-center">
-          {hasEditions && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground whitespace-nowrap">Edition:</span>
-              <Select
-                value={editionFilter}
-                onValueChange={(value) => handleFilterChange(value, "edition")}
-              >
-                <SelectTrigger className="w-[150px]">
-                  <SelectValue placeholder="All Editions" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Editions</SelectItem>
-                  <SelectItem value={MAIN_EDITION_KEY}>{mainName} (main)</SelectItem>
-                  {editions.map((edition) => (
-                    <SelectItem key={edition.id} value={edition.id}>
-                      {edition.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">Color:</span>
-            <Select
-              value={colorFilter}
-              onValueChange={(value) => handleFilterChange(value, "color")}
-            >
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="All Colors" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Colors</SelectItem>
-                {uniqueColors.map((color) => (
-                  <SelectItem key={color} value={color}>
-                    {color}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">Size:</span>
-            <Select
-              value={sizeFilter}
-              onValueChange={(value) => handleFilterChange(value, "size")}
-            >
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="All Sizes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sizes</SelectItem>
-                {uniqueSizes.map((size) => (
-                  <SelectItem key={size} value={size}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">Stock:</span>
-            <Select
-              value={stockFilter}
-              onValueChange={(value) => handleFilterChange(value, "stock")}
-            >
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="All" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="in_stock">In Stock</SelectItem>
-                <SelectItem value="out_of_stock">Out of Stock</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">
-              <X className="h-4 w-4 mr-2" />
-              Clear Filters
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* Variants per choice: main product and each edition */}
+      {hasEditions && (
+        <Tabs value={editionTab} onValueChange={handleTabChange}>
+          <TabsList
+            aria-label="Variants by edition"
+            className="h-auto max-w-full flex-wrap justify-start"
+          >
+            <TabsTrigger value="all" className="px-3">
+              All
+              <span className="ml-1.5 text-xs text-muted-foreground">{variants.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value={MAIN_EDITION_KEY} className="px-3">
+              {mainName}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">(main)</span>
+              <span className="ml-1.5 text-xs text-muted-foreground">
+                {countByEdition.get(MAIN_EDITION_KEY) ?? 0}
+              </span>
+            </TabsTrigger>
+            {editions.map((edition) => (
+              <TabsTrigger key={edition.id} value={edition.id} className="px-3">
+                {edition.name}
+                {edition.is_hidden && (
+                  <span className="ml-1 text-xs font-normal text-destructive">(hidden)</span>
+                )}
+                <span className="ml-1.5 text-xs text-muted-foreground">
+                  {countByEdition.get(edition.id) ?? 0}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
 
       {/* Pagination - Top */}
       {totalPages > 1 && (
@@ -299,7 +200,7 @@ export function VariantsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              {hasEditions && <TableHead>Edition</TableHead>}
+              {showEditionColumn && <TableHead>Edition</TableHead>}
               <TableHead>Color</TableHead>
               <TableHead>Size</TableHead>
               <TableHead>Material</TableHead>
@@ -312,16 +213,16 @@ export function VariantsTable({
           <TableBody>
             {paginatedVariants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={hasEditions ? 8 : 7} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={showEditionColumn ? 8 : 7} className="text-center py-8 text-muted-foreground">
                   {filteredVariants.length === 0
-                    ? "No variants found matching the selected filters."
+                    ? `No variants for ${selectedTabName} yet. Add one with "Create Customized Product", or tick it under "Also add to" when editing a variant.`
                     : "No variants on this page."}
                 </TableCell>
               </TableRow>
             ) : (
               paginatedVariants.map((variant) => (
                 <TableRow key={variant.id}>
-                  {hasEditions && (
+                  {showEditionColumn && (
                     <TableCell className="max-w-[160px] truncate font-medium">
                       {variant.edition_id
                         ? editionById.get(variant.edition_id)?.name ?? "—"

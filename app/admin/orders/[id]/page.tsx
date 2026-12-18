@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { OrderDetailsBreadcrumbs } from '@/components/admin/order/OrderDetailsBreadcrumbs'
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { EditOrderDialog, type AdminOrder } from '@/components/admin/order/edit_form'
 import { DeleteOrderDialog } from '@/components/admin/order/delete_dialog'
 import { OrderItemsTable } from '@/components/admin/order/OrderItemsTable'
@@ -13,6 +13,8 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import { decryptOrderId, encryptOrderId } from '@/lib/utils/encryption'
 import type { OrderItem, Payment, Shipment } from '@/types/order'
 import { getAdminOrderDetails } from '@/services/order.service'
+import { getProfileByUserId } from '@/repositories/profile.repository'
+import { formatShortOrderId } from '@/lib/orders/order-display'
 import { getOrderDeletedItemsService } from '@/services/force_delete.service'
 import { DeletedItemsNotice } from '@/components/admin/order/DeletedItemsNotice'
 import {
@@ -75,6 +77,8 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
   }
 
   const { order, items: orderItems, payment, shipment } = details
+  const customerProfile = order.user_id ? await getProfileByUserId(order.user_id) : null
+  const orderCode = `#${formatShortOrderId(order.id)}`
 
   const address = order.address_snapshot as {
     country?: string
@@ -85,7 +89,17 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
 
   return (
     <div>
-      <OrderDetailsBreadcrumbs orderId={order.id} />
+      <div className="container mx-auto px-4 py-4 md:py-6">
+        <Breadcrumbs
+          items={[
+            { label: "Admin", href: "/admin" },
+            { label: "Orders", href: "/admin/orders" },
+            {
+              label: `Order ${orderCode}`,
+            },
+          ]}
+        />
+      </div>
 
       <div className="container mx-auto px-4 py-6 space-y-6">
         {/* Header */}
@@ -138,16 +152,24 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Order ID</label>
-                  <p className="text-sm font-mono mt-1 truncate" title={order.id}>{order.id}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Order code</label>
+                  <p className="text-sm font-mono mt-1">{orderCode}</p>
+                  <p className="text-xs text-muted-foreground">
+                    The code the customer sees in their confirmation email and order page.
+                  </p>
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">User</label>
+                  <label className="text-sm font-medium text-muted-foreground">Customer</label>
                   {order.user_id ? (
-                    <p className="text-sm mt-1 truncate" title={order.user_id}>User ID: {order.user_id}</p>
+                    <p className="text-sm mt-1 truncate">
+                      {customerProfile?.full_name || "Registered customer"}
+                    </p>
                   ) : (
-                    <p className="text-sm mt-1 text-muted-foreground">Guest</p>
+                    <p className="text-sm mt-1 text-muted-foreground">Guest (checked out without an account)</p>
+                  )}
+                  {order.email && (
+                    <p className="text-xs text-muted-foreground truncate">{order.email}</p>
                   )}
                 </div>
 
@@ -271,7 +293,7 @@ export default async function OrderDetailsPage({ params }: OrderDetailsPageProps
                 </div>
                 {payment?.transaction_id && (
                   <div className="pt-2 border-t">
-                    <p className="text-xs text-muted-foreground">Transaction ID</p>
+                    <p className="text-xs text-muted-foreground">Payment reference</p>
                     <p className="text-sm font-mono truncate" title={payment.transaction_id}>{payment.transaction_id}</p>
                   </div>
                 )}

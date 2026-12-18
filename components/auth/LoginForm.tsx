@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "@/components/ui/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,15 +25,25 @@ import {
 } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
-export function LoginForm() {
+interface LoginFormProps {
+  /** Query values read by the page on the server (no client Suspense needed). */
+  reason?: string | null;
+  error?: string | null;
+  redirect?: string | null;
+}
+
+export function LoginForm({
+  reason = null,
+  error: errorParam = null,
+  redirect: redirectQuery = null,
+}: LoginFormProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const authBanner = getLoginAuthBannerMessage({
-    reason: searchParams.get("reason"),
-    error: searchParams.get("error"),
+    reason,
+    error: errorParam,
   });
 
   const form = useForm<LoginInput>({
@@ -65,7 +75,6 @@ export function LoginForm() {
       });
 
       // Cart merge runs in AuthProvider on SIGNED_IN — do not block redirect.
-      const redirectQuery = searchParams.get("redirect");
       const destination = redirectQuery
         ? safeRedirectPath(redirectQuery, ROUTES.HOME)
         : result.role === ROLES.ADMIN

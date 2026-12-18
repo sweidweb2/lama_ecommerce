@@ -2,7 +2,7 @@ import { CreateProductForm } from "@/components/admin/product/CreateProductForm"
 import { createProductAction } from "@/actions/product";
 import { getBrandsService } from "@/services/brand.service";
 import { getAdminCategoriesService } from "@/services/category.service";
-import { ProductsSectionBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { ProductsSectionBreadcrumbs } from "@/components/common/Breadcrumbs";
 
 export default async function CreateProductPage() {
   const [brands, categories] = await Promise.all([

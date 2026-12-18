@@ -27,15 +27,8 @@ export function DeletePromoCodeDialog({ promoCode, onDelete, showText = false }:
         </>
       }
       onConfirm={async () => {
-        try {
-          await onDelete?.(promoCode.id)
-          return { success: true as const }
-        } catch (e) {
-          return {
-            success: false as const,
-            error: e instanceof Error ? e.message : "Delete failed",
-          }
-        }
+        await onDelete?.(promoCode.id)
+        return { success: true as const }
       }}
     />
   )

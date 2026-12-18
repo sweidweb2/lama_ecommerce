@@ -3,6 +3,9 @@
 import { ProductWithRelations } from '@/types/product'
 import { ProductCard } from '@/components/common/ProductCard'
 
+/** Cards in the first row at the widest breakpoint (lg:grid-cols-4). */
+const FIRST_ROW_COUNT = 4
+
 interface ProductGridProps {
     products: ProductWithRelations[]
 }
@@ -21,8 +24,13 @@ export function ProductGrid({ products }: ProductGridProps) {
 
     return (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-4 md:gap-6">
-            {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
+            {products.map((product, index) => (
+                // The first row is usually the largest paint on the page.
+                <ProductCard
+                    key={product.id}
+                    product={product}
+                    priority={index < FIRST_ROW_COUNT}
+                />
             ))}
         </div>
     )

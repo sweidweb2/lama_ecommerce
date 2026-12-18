@@ -459,6 +459,87 @@ export async function getCartItemsWithProductsByCartIdForAdmin(
   return getCartItemsWithProductsByCartIdWithClient(cartItemAdminSource, cartId);
 }
 
+/** Only what the cart badge needs: quantity and the three price sources. */
+const CART_ITEM_SUMMARY_SELECT = `
+  quantity,
+  customised_products (
+    price_override,
+    edition:product_editions!customised_products_edition_fk ( price ),
+    products ( price )
+  )
+`;
+
+interface CartItemSummaryJoinRow {
+  quantity: number;
+  customised_products: {
+    price_override: number | string | null;
+    edition: { price: number | string | null } | null;
+    products: { price: number | string } | null;
+  } | null;
+}
+
+export interface CartSummaryTotals {
+  itemCount: number;
+  total: number;
+}
+
+async function getCartSummaryByCartIdWithClient(
+  source: CartItemClientSource,
+  cartId: string,
+): Promise<CartSummaryTotals> {
+  try {
+    const supabase = await source.getClient();
+    const { data, error } = await supabase
+      .from("cart_items")
+      .select(CART_ITEM_SUMMARY_SELECT)
+      .eq("cart_id", cartId);
+
+    if (error) {
+      console.error(
+        `Error fetching cart summary${cartItemLogSuffix(source)}:`,
+        error,
+      );
+      return { itemCount: 0, total: 0 };
+    }
+
+    let itemCount = 0;
+    let total = 0;
+    for (const row of (data ?? []) as unknown as CartItemSummaryJoinRow[]) {
+      const variant = row.customised_products;
+      // Same rule as the full cart: rows whose product can't be read are skipped.
+      if (!variant?.products) continue;
+      const unitPrice = resolveCartUnitPrice(
+        variant.price_override,
+        variant.products.price,
+        variant.edition?.price,
+      );
+      itemCount += row.quantity;
+      total += unitPrice * row.quantity;
+    }
+    return { itemCount, total };
+  } catch (error) {
+    console.error(
+      `Unexpected error in ${cartItemFnName(source, "getCartSummaryByCartId")}:`,
+      error,
+    );
+    return { itemCount: 0, total: 0 };
+  }
+}
+
+/** Item count + total for a cart, without loading product details. */
+export async function getCartSummaryByCartId(
+  cartId: string,
+): Promise<CartSummaryTotals> {
+  return getCartSummaryByCartIdWithClient(cartItemUserReadSource, cartId);
+}
+
+/** Same as getCartSummaryByCartId with the service-role client (guest carts). */
+export async function getCartSummaryByCartIdForAdmin(
+  cartId: string,
+): Promise<CartSummaryTotals> {
+  return getCartSummaryByCartIdWithClient(cartItemAdminSource, cartId);
+}
+
 /**
  * Validate quantity against variant stock (same rules as upsert_cart_item).
  */

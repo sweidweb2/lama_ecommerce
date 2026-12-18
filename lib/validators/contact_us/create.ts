@@ -1,13 +1,11 @@
 import { z } from "zod";
 
-/** Single source for Zod `.max()` and form `maxLength`. */
-export const CONTACT_US_FIELD_MAX = {
-  full_name: 200,
-  subject: 200,
-  message: 5000,
-  phone: 30,
-  email: 254,
-} as const;
+import {
+  CONTACT_US_FIELD_MAX,
+  type ContactUsFieldKey,
+} from "@/lib/constants/contact-us";
+
+export { CONTACT_US_FIELD_MAX, type ContactUsFieldKey };
 
 export const createContactUsSchema = z.object({
   full_name: z
@@ -50,5 +48,3 @@ export const createContactUsSchema = z.object({
 });
 
 export type CreateContactUsInput = z.infer<typeof createContactUsSchema>;
-
-export type ContactUsFieldKey = keyof typeof CONTACT_US_FIELD_MAX;

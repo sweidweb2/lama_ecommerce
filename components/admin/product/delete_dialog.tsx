@@ -43,8 +43,6 @@ export function DeleteProductDialog({ product, onDelete, showText = false }: Del
       ariaLabel={`Delete ${product.name}`}
       confirmLabel="Delete Product"
       showText={showText}
-      triggerClassName={showText ? "!bg-red-600 !hover:bg-red-700 !text-white" : undefined}
-      confirmClassName="!bg-red-600 !hover:bg-red-700 !text-white"
       toastMessages={{
         success: "Product deleted",
         errorTitle: "Failed to delete product",
@@ -85,7 +83,7 @@ export function DeleteProductDialog({ product, onDelete, showText = false }: Del
         <Button
           type="button"
           variant="ghost"
-          className="text-red-600 hover:bg-red-50 hover:text-red-700"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() => {
             close()
             setForceOpen(true)

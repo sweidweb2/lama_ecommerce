@@ -19,6 +19,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { getProductEditionsByProductIdOrThrow } from "@/repositories/product_edition.repository";
 import { editionSkuCodes, skuForEdition } from "@/lib/products/edition-sku";
 import { isMainEditionKey, MAIN_EDITION_KEY } from "@/lib/products/main-edition";
+import { suggestSkuForMove } from "@/lib/products/variant-move";
 import type { ProductEdition, ProductVariant } from "@/types/product";
 
 function sameAttrs(
@@ -162,6 +163,93 @@ export async function createProductVariantForEditionsService(
       );
     throw new Error(
       `SKU already used by another variant: ${clashes.join(", ")}. Change the SKU and try again.`,
+    );
+  }
+
+  return createProductVariants(rows);
+}
+
+/**
+ * Copy an existing variant into other choices (main product and/or editions).
+ * A variant row belongs to one choice, so "sell this variant in edition B too"
+ * means a new row per choice with the same color, size, material, stock and
+ * no price override (each copy uses its choice's price).
+ *
+ * SKUs follow the same suffix rule as moving a variant ("TS-RED-COPY-A" ->
+ * "TS-RED-COPY-B"); when no distinct SKU can be derived the copy gets none.
+ * All copies are inserted together, so either every copy is created or none.
+ */
+export async function copyProductVariantToEditionsService(
+  variantId: string,
+  targetIds: string[],
+): Promise<ProductVariant[]> {
+  await requireAdmin();
+
+  const source = await getProductVariantById(variantId);
+  if (!source) {
+    throw new Error("Variant not found.");
+  }
+
+  const [editions, existing] = await Promise.all([
+    getProductEditionsByProductIdOrThrow(source.product_id),
+    getProductVariantsByProductId(source.product_id),
+  ]);
+  if (editions.length === 0) {
+    throw new Error("This product has no editions to copy the variant to.");
+  }
+
+  const sourceKey = source.edition_id ?? MAIN_EDITION_KEY;
+  const requested = Array.from(new Set(targetIds.filter(Boolean))).filter(
+    (id) => id !== sourceKey,
+  );
+  if (requested.length === 0) {
+    throw new Error("Choose at least one other option to copy this variant to.");
+  }
+  const targets = resolveTargetEditions(editions, requested);
+
+  const attrs = {
+    color: source.color ?? null,
+    size: source.size ?? null,
+    material: source.material ?? null,
+  };
+
+  const clashes = targets.filter((edition) =>
+    existing.some(
+      (variant) =>
+        (variant.edition_id ?? null) === (edition?.id ?? null) &&
+        sameAttrs(variant, attrs),
+    ),
+  );
+  if (clashes.length > 0) {
+    const names = clashes.map((edition) => edition?.name ?? "the main product");
+    throw new Error(
+      `A variant with this color, size, and material already exists for: ${names.join(", ")}.`,
+    );
+  }
+
+  const rows: CreateProductVariantInput[] = targets.map((edition) => ({
+    product_id: source.product_id,
+    edition_id: edition?.id ?? null,
+    ...attrs,
+    quantity_stock: source.quantity_stock ?? 0,
+    sku_variant: suggestSkuForMove(
+      source.sku_variant,
+      sourceKey,
+      edition?.id ?? MAIN_EDITION_KEY,
+      editions,
+    ),
+    price_override: null,
+  }));
+
+  const skus = rows.map((row) => row.sku_variant).filter((sku): sku is string => Boolean(sku));
+  const taken = new Set(await getTakenVariantSkus(skus));
+  if (taken.size > 0) {
+    const used = rows
+      .map((row, index) => ({ sku: row.sku_variant, edition: targets[index] }))
+      .filter((row) => row.sku && taken.has(row.sku))
+      .map((row) => `"${row.sku}" (${row.edition?.name ?? "the main product"})`);
+    throw new Error(
+      `SKU already used by another variant: ${used.join(", ")}. Copy without it or change the SKU first.`,
     );
   }
 

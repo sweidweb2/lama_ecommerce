@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -102,38 +96,17 @@ export function AdminDeleteDialog({
         {showText && "Delete"}
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
-          <div className="mt-2 space-y-2 text-sm text-muted-foreground">
-            {description}
-          </div>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            {footerStart && (
-              <div className="mr-auto">{footerStart(() => setOpen(false))}</div>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className={confirmClassName}
-              onClick={handleDelete}
-              loading={isDeleting}
-            >
-              {confirmLabel}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={description}
+        confirmLabel={confirmLabel}
+        confirmClassName={confirmClassName}
+        loading={isDeleting}
+        onConfirm={handleDelete}
+        footerStart={footerStart?.(() => setOpen(false))}
+      />
     </>
   );
 }

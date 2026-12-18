@@ -9,9 +9,11 @@ import { ImageIcon } from 'lucide-react'
 
 interface ProductCardProps {
     product: ProductWithRelations
+    /** Above-the-fold card (first row): load its image eagerly, at high priority. */
+    priority?: boolean
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, priority = false }: ProductCardProps) {
     const primaryImage = product.images?.find((img) => img.is_primary) || product.images?.[0]
     const hasImage = primaryImage?.url_image
     const productSlug = product.slug
@@ -31,7 +33,11 @@ export function ProductCard({ product }: ProductCardProps) {
                             alt={product.name}
                             fill
                             className="object-cover transition-transform duration-500 group-hover:scale-110"
-                            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                            // Grid: 2 cols < 640px, 3 cols < 1024px, then 4 cols
+                            // beside the filter column.
+                            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 22vw"
+                            loading={priority ? 'eager' : 'lazy'}
+                            fetchPriority={priority ? 'high' : 'auto'}
                         />
                     ) : (
                         <div className="w-full h-full flex items-center justify-center bg-muted">

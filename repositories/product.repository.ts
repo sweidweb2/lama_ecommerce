@@ -32,6 +32,8 @@ export interface GetProductsRepoParams {
   isTrending?: boolean;
   colors?: string[];
   sizes?: string[];
+  /** Exact total for pagination; skip it when only the rows are needed. */
+  includeCount?: boolean;
 }
 
 export type AdminProductStockFilter = "all" | "low" | "out";
@@ -76,6 +78,13 @@ const PRODUCT_DETAIL_SELECT =
  */
 const PRODUCT_LIST_SELECT =
   "id, name, slug, description, price, sku, brand_id, category_id, is_active, is_featured, is_trending, created_at, updated_at, brand:brands(id, name, slug), category:categories(id, name, slug), images:product_images(id, url_image, is_primary), stats:product_stats(views_count, add_to_cart_count, purchase_count)";
+
+/**
+ * Storefront card shape: only what ProductCard / ProductRelated render
+ * (no description, brand, stats or timestamps beyond created_at).
+ */
+const STOREFRONT_CARD_SELECT =
+  "id, name, slug, price, brand_id, category_id, is_active, is_featured, is_trending, created_at, category:categories(id, name, slug), images:product_images(id, url_image, is_primary)";
 
 /**
  * Computed columns (SQL functions on products, see the business-rules migration):
@@ -376,8 +385,69 @@ export async function getAdminProductCatalogStats(): Promise<AdminProductCatalog
 /**
  * Fetch products with filters, sorting, and pagination.
  */
-export async function getProducts(
-  params: GetProductsRepoParams = {},
+type StorefrontClient = ReturnType<typeof createSupabasePublicClient>;
+
+/** Product ids that have a variant in the given colors / sizes (null = no filter). */
+async function findProductIdsByVariantFilter(
+  supabase: StorefrontClient,
+  colors: string[] | undefined,
+  sizes: string[] | undefined,
+): Promise<string[] | null> {
+  const hasColorFilter = (colors?.length ?? 0) > 0;
+  const hasSizeFilter = (sizes?.length ?? 0) > 0;
+  if (!hasColorFilter && !hasSizeFilter) return null;
+
+  let variantQuery = supabase.from("customised_products").select("product_id");
+  if (hasColorFilter) {
+    variantQuery = variantQuery.in("color", expandColorFilterValues(colors!));
+  }
+  if (hasSizeFilter) {
+    variantQuery = variantQuery.in("size", expandCaseVariants(sizes!));
+  }
+
+  const { data: variantRows, error: variantError } = await variantQuery;
+  if (variantError) {
+    console.error("Error filtering products by variants:", variantError);
+    throw new Error("Failed to load products.");
+  }
+
+  return [
+    ...new Set(
+      (variantRows ?? [])
+        .map((row) => (row as { product_id: string }).product_id)
+        .filter(Boolean),
+    ),
+  ];
+}
+
+/** Brand ids whose name matches the search pattern. */
+async function findBrandIdsByName(
+  supabase: StorefrontClient,
+  pattern: string,
+): Promise<string[]> {
+  const { data: brandRows, error: brandError } = await supabase
+    .from("brands")
+    .select("id")
+    .ilike("name", pattern);
+
+  if (brandError) {
+    console.error("Error searching brands for product filter:", brandError);
+    throw new Error("Failed to load products.");
+  }
+
+  return (brandRows ?? [])
+    .map((row) => (row as { id: string }).id)
+    .filter(Boolean);
+}
+
+/**
+ * Storefront listing query. Uses the cookie-less public client: the result is
+ * the same for every visitor (public RLS, active + sellable products only),
+ * so it can be cached across requests. Throws on error so a failure is never
+ * cached.
+ */
+async function fetchStorefrontProducts(
+  params: GetProductsRepoParams,
 ): Promise<{ data: ProductWithRelations[]; count: number }> {
   const {
     categoryId,
@@ -393,181 +463,154 @@ export async function getProducts(
     isTrending,
     colors,
     sizes,
+    includeCount = true,
   } = params;
 
   const pageSize = Math.min(Math.max(1, rawPageSize), 48);
-  const hasColorFilter = (colors?.length ?? 0) > 0;
-  const hasSizeFilter = (sizes?.length ?? 0) > 0;
+  const supabase = createSupabasePublicClient();
 
-  try {
-    const supabase = await createSupabaseServerComponentClient();
+  const term = search ? sanitizeSearchTerm(search) : "";
+  const pattern = term ? `%${term}%` : null;
 
-    let matchingProductIds: string[] | null = null;
-    if (hasColorFilter || hasSizeFilter) {
-      let variantQuery = supabase
-        .from("customised_products")
-        .select("product_id");
+  // The two look-ups are independent: run them together, not one after the other.
+  const [matchingProductIds, searchBrandIds] = await Promise.all([
+    findProductIdsByVariantFilter(supabase, colors, sizes),
+    pattern ? findBrandIdsByName(supabase, pattern) : Promise.resolve([]),
+  ]);
 
-      if (hasColorFilter) {
-        variantQuery = variantQuery.in(
-          "color",
-          expandColorFilterValues(colors!),
-        );
-      }
-      if (hasSizeFilter) {
-        variantQuery = variantQuery.in(
-          "size",
-          expandCaseVariants(sizes!),
-        );
-      }
+  if (matchingProductIds && matchingProductIds.length === 0) {
+    return { data: [], count: 0 };
+  }
 
-      const { data: variantRows, error: variantError } = await variantQuery;
-      if (variantError) {
-        console.error("Error filtering products by variants:", variantError);
-        throw new Error("Failed to load products.");
-      }
+  let query = supabase
+    .from("products")
+    .select(
+      STOREFRONT_CARD_SELECT,
+      includeCount ? { count: "exact" } : undefined,
+    )
+    .eq("is_active", true)
+    // Hide products whose category is inactive (computed column, see migration).
+    .eq(SELLABLE_COLUMN, true);
 
-      matchingProductIds = [
-        ...new Set(
-          (variantRows ?? [])
-            .map((row) => (row as { product_id: string }).product_id)
-            .filter(Boolean),
-        ),
-      ];
+  if (matchingProductIds) {
+    query = query.in("id", matchingProductIds);
+  }
 
-      if (matchingProductIds.length === 0) {
-        return { data: [], count: 0 };
-      }
+  if (categoryId) {
+    query = query.eq("category_id", categoryId);
+  }
+
+  if (brandId) {
+    query = query.eq("brand_id", brandId);
+  }
+
+  if (excludeId) {
+    query = query.neq("id", excludeId);
+  }
+
+  if (isFeatured === true) {
+    query = query.eq("is_featured", true);
+  }
+
+  if (isTrending === true) {
+    query = query.eq("is_trending", true);
+  }
+
+  if (pattern) {
+    const quotedPattern = quotePostgrestValue(pattern);
+    const orParts = [
+      `name.ilike.${quotedPattern}`,
+      `description.ilike.${quotedPattern}`,
+      `sku.ilike.${quotedPattern}`,
+    ];
+    if (searchBrandIds.length > 0) {
+      orParts.push(`brand_id.in.(${searchBrandIds.join(",")})`);
     }
+    query = query.or(orParts.join(","));
+  }
 
-    let query = supabase
-      .from("products")
-      .select(PRODUCT_LIST_SELECT, { count: "exact" })
-      .eq("is_active", true)
-      // Hide products whose category is inactive (computed column, see migration).
-      .eq(SELLABLE_COLUMN, true);
+  // Range overlap with variant-aware [min_effective_price, max_effective_price]
+  if (minPrice !== undefined && !Number.isNaN(minPrice)) {
+    query = query.gte("max_effective_price", minPrice);
+  }
 
-    if (matchingProductIds) {
-      query = query.in("id", matchingProductIds);
-    }
+  if (maxPrice !== undefined && !Number.isNaN(maxPrice)) {
+    query = query.lte("min_effective_price", maxPrice);
+  }
 
-    if (categoryId) {
-      query = query.eq("category_id", categoryId);
-    }
+  // Next can surface duplicate ?sort= as string[]; coerce before split.
+  const sortValue = Array.isArray(sort)
+    ? sort.find((v): v is string => typeof v === "string")
+    : typeof sort === "string"
+      ? sort
+      : undefined;
 
-    if (brandId) {
-      query = query.eq("brand_id", brandId);
-    }
-
-    if (excludeId) {
-      query = query.neq("id", excludeId);
-    }
-
-    if (isFeatured === true) {
-      query = query.eq("is_featured", true);
-    }
-
-    if (isTrending === true) {
-      query = query.eq("is_trending", true);
-    }
-
-    if (search) {
-      const term = sanitizeSearchTerm(search);
-      if (term) {
-        const pattern = `%${term}%`;
-        const quotedPattern = quotePostgrestValue(pattern);
-
-        const { data: brandRows, error: brandError } = await supabase
-          .from("brands")
-          .select("id")
-          .ilike("name", pattern);
-
-        if (brandError) {
-          console.error(
-            "Error searching brands for product filter:",
-            brandError,
-          );
-          throw new Error("Failed to load products.");
-        }
-
-        const brandIds = (brandRows ?? [])
-          .map((row) => (row as { id: string }).id)
-          .filter(Boolean);
-
-        const orParts = [
-          `name.ilike.${quotedPattern}`,
-          `description.ilike.${quotedPattern}`,
-          `sku.ilike.${quotedPattern}`,
-        ];
-        if (brandIds.length > 0) {
-          orParts.push(`brand_id.in.(${brandIds.join(",")})`);
-        }
-        query = query.or(orParts.join(","));
-      }
-    }
-
-    // Range overlap with variant-aware [min_effective_price, max_effective_price]
-    if (minPrice !== undefined && !Number.isNaN(minPrice)) {
-      query = query.gte("max_effective_price", minPrice);
-    }
-
-    if (maxPrice !== undefined && !Number.isNaN(maxPrice)) {
-      query = query.lte("min_effective_price", maxPrice);
-    }
-
-    // Next can surface duplicate ?sort= as string[]; coerce before split.
-    const sortValue = Array.isArray(sort)
-      ? sort.find((v): v is string => typeof v === "string")
-      : typeof sort === "string"
-        ? sort
-        : undefined;
-
-    if (sortValue) {
-      const [field, order] = sortValue.split("-");
-      // Only allow known sortable columns; price → min_effective_price
-      const column =
-        field === "price"
-          ? "min_effective_price"
-          : field === "created_at" || field === "name"
-            ? field
-            : null;
-      if (column) {
-        query = query.order(column, { ascending: order === "asc" });
-      } else {
-        query = query.order("created_at", { ascending: false });
-      }
+  if (sortValue) {
+    const [field, order] = sortValue.split("-");
+    // Only allow known sortable columns; price → min_effective_price
+    const column =
+      field === "price"
+        ? "min_effective_price"
+        : field === "created_at" || field === "name"
+          ? field
+          : null;
+    if (column) {
+      query = query.order(column, { ascending: order === "asc" });
     } else {
       query = query.order("created_at", { ascending: false });
     }
-
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
-    query = query.range(from, to);
-
-    const { data, error, count } = await query;
-
-    if (error) {
-      console.error("Error fetching products:", error);
-      throw new Error("Failed to load products.");
-    }
-
-    const products = (data ?? []) as ProductWithRelations[];
-    return {
-      data: await attachOutOfStockFlags(supabase, products),
-      count: count ?? 0,
-    };
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Failed to load products."
-    ) {
-      throw error;
-    }
-    console.error("Unexpected error in getProducts:", error);
-    throw error instanceof Error
-      ? error
-      : new Error("Failed to load products.");
+  } else {
+    query = query.order("created_at", { ascending: false });
   }
+
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  query = query.range(from, to);
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    console.error("Error fetching products:", error);
+    throw new Error("Failed to load products.");
+  }
+
+  const products = (data ?? []) as unknown as ProductWithRelations[];
+  return {
+    data: await attachOutOfStockFlags(supabase, products),
+    count: count ?? products.length,
+  };
+}
+
+/** Stable cache key: same filters in any property order share one entry. */
+function storefrontProductsCacheKey(params: GetProductsRepoParams): string {
+  const sorted = Object.keys(params)
+    .sort()
+    .reduce<Record<string, unknown>>((acc, key) => {
+      const value = params[key as keyof GetProductsRepoParams];
+      if (value !== undefined && value !== null) acc[key] = value;
+      return acc;
+    }, {});
+  return JSON.stringify(sorted);
+}
+
+/**
+ * Storefront product listing (catalog, search, related products).
+ * Shared across visitors and cached briefly (STOREFRONT_CATALOG_REVALIDATE_SECONDS),
+ * and dropped at once when admins change the catalog (STOREFRONT_CATALOG_TAG).
+ * Stock badges can therefore lag a checkout by up to that many seconds;
+ * the product page itself always reads live stock.
+ */
+export async function getProducts(
+  params: GetProductsRepoParams = {},
+): Promise<{ data: ProductWithRelations[]; count: number }> {
+  return unstable_cache(
+    () => fetchStorefrontProducts(params),
+    ["storefront-products", storefrontProductsCacheKey(params)],
+    {
+      tags: [STOREFRONT_CATALOG_TAG],
+      revalidate: STOREFRONT_CATALOG_REVALIDATE_SECONDS,
+    },
+  )();
 }
 
 /**
@@ -575,7 +618,7 @@ export async function getProducts(
  * (not in a hidden edition) has quantity_stock > 0.
  */
 async function attachOutOfStockFlags(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerComponentClient>>,
+  supabase: StorefrontClient,
   products: ProductWithRelations[],
 ): Promise<ProductWithRelations[]> {
   if (products.length === 0) return products;
@@ -675,8 +718,36 @@ export async function getAdminProductStockFlags(
  * Distinct color / size values from variants of active products (storefront facets).
  * Throws on query error so a failure is never cached.
  */
+const sortColors = (values: string[]) =>
+  [...values].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+const sortSizes = (values: string[]) =>
+  [...values].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
+  );
+
 async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
   const supabase = createSupabasePublicClient();
+
+  // Distinct values computed in SQL (migration 20261218120000), one small
+  // response however many variants exist. Falls back to paging through the
+  // variants while the function is not deployed yet (migrations apply on
+  // merge to main).
+  const { data, error } = await (supabase as any).rpc("storefront_variant_facets");
+  if (!error && data && Array.isArray(data.colors) && Array.isArray(data.sizes)) {
+    return {
+      colors: sortColors((data.colors as unknown[]).filter((v): v is string => typeof v === "string")),
+      sizes: sortSizes((data.sizes as unknown[]).filter((v): v is string => typeof v === "string")),
+    };
+  }
+  if (error) {
+    console.warn("storefront_variant_facets RPC unavailable, using fallback:", error.message);
+  }
+  return fetchProductVariantFacetsByPaging(supabase);
+}
+
+async function fetchProductVariantFacetsByPaging(
+  supabase: StorefrontClient,
+): Promise<ProductVariantFacets> {
   // Public RLS already limits reads to variants of active products.
   // The API caps each response at POSTGREST_MAX_ROWS, so page through all
   // variants; otherwise colors and sizes past the cap vanish from the filter.
@@ -712,15 +783,8 @@ async function fetchProductVariantFacets(): Promise<ProductVariantFacets> {
   }
 
   return {
-    colors: [...colorSet.values()].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: "base" }),
-    ),
-    sizes: [...sizeSet.values()].sort((a, b) =>
-      a.localeCompare(b, undefined, {
-        sensitivity: "base",
-        numeric: true,
-      }),
-    ),
+    colors: sortColors([...colorSet.values()]),
+    sizes: sortSizes([...sizeSet.values()]),
   };
 }
 
@@ -864,6 +928,8 @@ export async function getRelatedProducts(
     page: 1,
     pageSize: limit,
     sort: "created_at-desc",
+    // Only rows are used here; an exact count would cost a full scan per tier.
+    includeCount: false,
   };
 
   // Tiers in priority order. They run in parallel (one round trip instead of

@@ -51,19 +51,19 @@ const paymentStatusOptions: { label: string; value: PaymentStatus | "all" }[] = 
 const getOrderStatusClassName = (status: OrderStatus) => {
   switch (status) {
     case "pending":
-      return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300";
+      return "bg-yellow-100 text-yellow-800";
     case "processing":
-      return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
+      return "bg-blue-100 text-blue-800";
     case "packed":
-      return "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300";
+      return "bg-purple-100 text-purple-800";
     case "shipped":
-      return "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300";
+      return "bg-indigo-100 text-indigo-800";
     case "delivered":
-      return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+      return "bg-green-100 text-green-800";
     case "returned":
-      return "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300";
+      return "bg-orange-100 text-orange-800";
     case "cancelled":
-      return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300";
+      return "bg-red-100 text-red-800";
     default:
       return "bg-muted text-muted-foreground";
   }
@@ -249,7 +249,7 @@ export function OrdersTable({ orders }: OrdersTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[15%]">Order ID</TableHead>
+              <TableHead className="w-[15%]">Order</TableHead>
               <TableHead className="w-[15%]">Date</TableHead>
               <TableHead className="w-[12%]">Total</TableHead>
               <TableHead className="w-[15%]">Status</TableHead>
@@ -280,10 +280,7 @@ export function OrdersTable({ orders }: OrdersTableProps) {
                 return (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium w-[15%]">
-                      <span
-                        className="block max-w-[120px] truncate"
-                        title={order.id}
-                      >
+                      <span className="block max-w-[120px] truncate">
                         #{formattedOrderId}
                       </span>
                     </TableCell>

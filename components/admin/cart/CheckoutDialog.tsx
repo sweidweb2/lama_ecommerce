@@ -196,7 +196,7 @@ export function CheckoutDialog({
             Loading cart data...
           </div>
         ) : (
-          <div className="rounded-2xl border border-border bg-secondary dark:bg-card p-4 space-y-3">
+          <div className="rounded-2xl border border-border bg-secondary p-4 space-y-3">
             <h2 className="text-lg font-black tracking-tight">Order Summary</h2>
 
             {/* Subtotal */}
