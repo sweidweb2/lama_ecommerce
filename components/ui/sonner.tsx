@@ -8,21 +8,12 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const [isMobile, setIsMobile] = useState(false)
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
-    }
-
-    checkMobile()
-    window.addEventListener("resize", checkMobile)
-    return () => window.removeEventListener("resize", checkMobile)
-  }, [])
+  // matchMedia change events (fire only when crossing 768px), not resize events.
+  const isMobile = useIsMobile()
 
   return (
     <Sonner

@@ -2,6 +2,7 @@
 
 import { Fragment, useState, type KeyboardEvent, type MouseEvent } from "react"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 import {
   Table,
   TableBody,
@@ -206,11 +207,14 @@ export function ProductsTable({
                       </TableCell>
                       <TableCell>
                         {product.image ? (
-                          <div className="h-12 w-12 rounded-md overflow-hidden bg-muted flex items-center justify-center">
-                            <img
+                          <div className="relative h-12 w-12 rounded-md overflow-hidden bg-muted">
+                            {/* Resized thumbnail, not the full upload. */}
+                            <Image
                               src={product.image}
                               alt={product.name}
-                              className="h-full w-full object-cover"
+                              fill
+                              sizes="48px"
+                              className="object-cover"
                             />
                           </div>
                         ) : (

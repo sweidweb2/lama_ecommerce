@@ -333,9 +333,13 @@ export async function getApprovedQuestionsWithAnswersByProductId(
   try {
     const supabase = createSupabaseAdminClient();
 
+    // Questions and their answers in one round trip (embedded relation)
+    // instead of questions first, then answers.
     const { data: questions, error: qError } = await (supabase as any)
       .from("product_questions")
-      .select("id, product_id, question, created_at")
+      .select(
+        "id, product_id, question, created_at, product_answers(answer, created_at)",
+      )
       .eq("product_id", productId)
       .eq("is_approved", true)
       .order("created_at", { ascending: false });
@@ -346,33 +350,22 @@ export async function getApprovedQuestionsWithAnswersByProductId(
     }
     if (!questions?.length) return [];
 
-    const { data: answers, error: aError } = await (supabase as any)
-      .from("product_answers")
-      .select("product_question_id, answer, created_at")
-      .in(
-        "product_question_id",
-        questions.map((q: { id: string }) => q.id),
-      )
-      .order("created_at", { ascending: false });
-
-    if (aError) {
-      console.error("Failed to fetch product_answers for PDP:", aError);
-    }
-
-    const latestAnswerByQuestion = new Map<string, string>();
-    (answers ?? []).forEach(
-      (a: { product_question_id: string; answer: string }) => {
-        if (!latestAnswerByQuestion.has(a.product_question_id)) {
-          latestAnswerByQuestion.set(a.product_question_id, a.answer);
+    type AnswerRow = { answer: string; created_at: string | null };
+    const latestAnswer = (answers: AnswerRow[] | null | undefined) => {
+      let latest: AnswerRow | null = null;
+      for (const a of answers ?? []) {
+        if (!latest || (a.created_at ?? "") > (latest.created_at ?? "")) {
+          latest = a;
         }
-      },
-    );
+      }
+      return latest?.answer ?? null;
+    };
 
     return questions.map((q: any) => ({
       id: q.id,
       product_id: q.product_id,
       question: q.question,
-      answer: latestAnswerByQuestion.get(q.id) ?? null,
+      answer: latestAnswer(q.product_answers),
       created_at: q.created_at,
     }));
   } catch (err) {

@@ -10,21 +10,22 @@ export default function ProductDetailLoading() {
     <div className="min-h-screen">
       <RouteLoadingSignal />
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
-        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-3 w-48" />
       </div>
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 lg:pb-16 pt-6">
+      {/* Same container and gallery shape (4:3 image, 96px thumbs) as the page. */}
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 lg:pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 xl:gap-16">
-          <div className="space-y-3">
-            <Skeleton className="aspect-square w-full rounded-xl" />
+          <div className="space-y-4">
+            <Skeleton className="aspect-[4/3] w-full rounded-lg" />
             <div className="flex gap-2">
-              <Skeleton className="h-16 w-16 rounded-md" />
-              <Skeleton className="h-16 w-16 rounded-md" />
-              <Skeleton className="h-16 w-16 rounded-md" />
+              <Skeleton className="h-24 w-24 rounded-lg" />
+              <Skeleton className="h-24 w-24 rounded-lg" />
+              <Skeleton className="h-24 w-24 rounded-lg" />
             </div>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-6">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-9 w-3/4" />
             <Skeleton className="h-4 w-full" />

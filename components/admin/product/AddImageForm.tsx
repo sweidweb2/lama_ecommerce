@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,18 +23,28 @@ export function AddImageForm({ productId }: AddImageFormProps) {
   const [open, setOpen] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [preview, setPreviewState] = useState<string | null>(null)
+  const previewRef = useRef<string | null>(null)
+
+  // Object URLs point at the file instead of copying it into a base64 string
+  // (a multi-MB data: URL built on the main thread); revoke the old one.
+  const setPreview = (next: string | null) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = next
+    setPreviewState(next)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    }
+  }, [])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
       setSelectedFile(file)
-      // Create preview
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setPreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
+      setPreview(URL.createObjectURL(file))
     }
   }
 

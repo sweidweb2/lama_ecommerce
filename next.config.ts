@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    // AVIF first (smaller), WebP fallback for browsers without AVIF.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

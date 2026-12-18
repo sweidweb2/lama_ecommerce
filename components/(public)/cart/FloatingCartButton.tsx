@@ -15,13 +15,18 @@ const CART_PATH = "/cart";
 export function FloatingCartButton() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, role } = useAuth();
+  const { user, role, loading } = useAuth();
   const isAdmin = role === ROLES.ADMIN;
   const userId = user?.id ?? null;
   const [cartData, setCartData] = useState<CartSummary | null>(null);
   const previousPathRef = useRef(pathname);
+  // Owner the summary was last loaded for ("guest" or a user id).
+  const loadedForRef = useRef<string | null>(null);
+  // Only the newest response may update the badge.
+  const requestSeqRef = useRef(0);
 
   const fetchCart = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     if (isAdmin) {
       setCartData(null);
       return;
@@ -32,21 +37,29 @@ export function FloatingCartButton() {
       const res = await fetch("/api/cart/summary", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load cart summary");
       const data = (await res.json()) as Partial<CartSummary>;
+      if (seq !== requestSeqRef.current) return;
       setCartData({
         itemCount: Number(data.itemCount) || 0,
         total: Number(data.total) || 0,
       });
     } catch (error) {
+      if (seq !== requestSeqRef.current) return;
       console.error("Error fetching cart:", error);
       setCartData(null);
     }
   }, [isAdmin]);
 
-  // Load once, and again when the signed-in user changes (login merges the
-  // guest cart, logout switches back to the guest cart).
+  // Load once the session (and role) is known, then again only when the
+  // owner changes (login merges the guest cart, logout switches back).
+  // Waiting for `loading` avoids a first request as "guest" that the
+  // session restore would immediately repeat, and skips admins entirely.
   useEffect(() => {
+    if (loading) return;
+    const owner = userId ?? "guest";
+    if (loadedForRef.current === owner) return;
+    loadedForRef.current = owner;
     void fetchCart();
-  }, [fetchCart, userId]);
+  }, [loading, userId, fetchCart]);
 
   // Cart changes made elsewhere on the page announce themselves.
   useEffect(() => {

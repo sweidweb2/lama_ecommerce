@@ -32,6 +32,20 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+// The storefront list uses the cookie-less public client (shared cache).
+vi.mock("@/lib/supabase/public", () => ({
+  createSupabasePublicClient: () => ({
+    from: () => makeBuilder(),
+  }),
+}));
+
+// Run the cached function directly (no Next.js data cache in unit tests).
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => unknown) => fn,
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+
 describe("admin product repository queries", () => {
   beforeEach(() => {
     calls.length = 0;
