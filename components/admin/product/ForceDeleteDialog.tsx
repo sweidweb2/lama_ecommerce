@@ -19,6 +19,7 @@ import {
   getForceDeletePreviewAction,
 } from "@/actions/force_delete"
 import type { ForceDeletePreview, ForceDeleteTarget } from "@/types/force-delete"
+import { formatShortOrderId } from "@/lib/orders/order-display"
 
 interface ForceDeleteDialogProps {
   target: ForceDeleteTarget
@@ -191,10 +192,10 @@ export function ForceDeleteDialog({
                 >
                   {order.href ? (
                     <Link href={order.href} className="truncate font-mono text-xs hover:underline">
-                      {order.id.slice(0, 8)}…
+                      Order #{formatShortOrderId(order.id)}
                     </Link>
                   ) : (
-                    <span className="truncate font-mono text-xs">{order.id.slice(0, 8)}…</span>
+                    <span className="truncate font-mono text-xs">Order #{formatShortOrderId(order.id)}</span>
                   )}
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs">
                     {STATUS_LABEL[order.status] ?? order.status}

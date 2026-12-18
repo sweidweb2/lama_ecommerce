@@ -19,7 +19,7 @@ export function DeleteCartItemDialog({ cartItem, onDelete, showText = false }: D
 
   const itemDescription = cartItem.product_name
     ? `${cartItem.product_name} (Qty: ${cartItem.quantity})`
-    : `Cart Item ${cartItem.id}`
+    : "this item"
 
   return (
     <AdminDeleteDialog

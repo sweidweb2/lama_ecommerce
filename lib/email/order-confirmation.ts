@@ -87,7 +87,7 @@ export function buildOrderConfirmationEmail(
          </a>
        </p>
        <p style="margin:8px 0 0;font-size:12px;color:#6b6560;">Or open: ${escapeHtml(detailsUrl)}</p>`
-    : `<p style="margin:24px 0 0;font-size:13px;color:#6b6560;">Order ID: <code>${escapeHtml(order.id)}</code></p>`;
+    : `<p style="margin:24px 0 0;font-size:13px;color:#6b6560;">Order code: <strong>#${escapeHtml(shortId)}</strong></p>`;
 
   const html = `<!DOCTYPE html>
 <html>
