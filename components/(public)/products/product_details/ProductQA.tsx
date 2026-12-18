@@ -12,6 +12,9 @@ import { ROLES } from '@/lib/constants/roles'
 import { createProductQuestionAction } from '@/actions/product_question'
 import type { PublicProductQuestionRow } from '@/repositories/product_question.repository'
 
+/** Items rendered at first; "Show more" adds the same amount again. */
+const LIST_PAGE_SIZE = 10
+
 interface ProductQAProps {
   productId: string
   productSlug: string
@@ -32,6 +35,7 @@ export function ProductQA({
   const isAdmin = role === ROLES.ADMIN
   const [question, setQuestion] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [shownCount, setShownCount] = useState(LIST_PAGE_SIZE)
 
   const loginHref = `${ROUTES.LOGIN}?redirect=${encodeURIComponent(`/products/${productSlug}`)}`
 
@@ -76,7 +80,7 @@ export function ProductQA({
         <div>
           {questions.length > 0 ? (
             <div className="max-h-[600px] overflow-y-auto hide-scrollbar space-y-6 pr-2">
-              {questions.map((item) => (
+              {questions.slice(0, shownCount).map((item) => (
                 <div
                   key={item.id}
                   className="space-y-3 pb-6 border-b last:border-0"
@@ -101,6 +105,17 @@ export function ProductQA({
                   ) : null}
                 </div>
               ))}
+              {questions.length > shownCount && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setShownCount((n) => n + LIST_PAGE_SIZE)}
+                >
+                  Show more questions ({questions.length - shownCount} more)
+                </Button>
+              )}
             </div>
           ) : (
             <div className="text-center py-12 text-muted-foreground">

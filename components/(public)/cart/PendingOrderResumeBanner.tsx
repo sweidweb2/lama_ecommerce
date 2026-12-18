@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
-import { PENDING_ORDER_DETAILS_PATH_KEY } from "@/lib/validators/checkout/checkout";
+import { PENDING_ORDER_DETAILS_PATH_KEY } from "@/lib/constants/checkout";
 
 function subscribePendingOrderPath(_onStoreChange: () => void) {
   return () => {};

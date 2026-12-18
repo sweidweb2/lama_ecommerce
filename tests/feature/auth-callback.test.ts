@@ -93,7 +93,7 @@ describe("GET /auth/callback", () => {
       role: ROLES.ADMIN,
     });
 
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const request = new NextRequest("http://localhost/auth/callback?code=abc");
     const response = await GET(request);
 
@@ -109,7 +109,7 @@ describe("GET /auth/callback", () => {
   });
 
   it("redirects non-admins to next and preserves session cookies", async () => {
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const request = new NextRequest(
       "http://localhost/auth/callback?code=abc&next=/cart",
     );
@@ -126,7 +126,7 @@ describe("GET /auth/callback", () => {
       role: ROLES.ADMIN,
     });
 
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const request = new NextRequest(
       "http://localhost/auth/callback?code=abc&next=/auth/reset-password/confirm",
     );
@@ -144,7 +144,7 @@ describe("GET /auth/callback", () => {
       error: { message: "invalid" },
     });
 
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const request = new NextRequest(
       "http://localhost/auth/callback?code=bad",
     );
@@ -161,7 +161,7 @@ describe("GET /auth/callback", () => {
       error: { message: "code verifier not found" },
     });
 
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const response = await GET(
       new NextRequest(
         "http://localhost/auth/callback?code=x&next=/account&flow=email_change",
@@ -175,7 +175,7 @@ describe("GET /auth/callback", () => {
   });
 
   it("explains an email-change link with no code (other inbox still pending)", async () => {
-    const { GET } = await import("@/app/(public)/auth/callback/route");
+    const { GET } = await import("@/app/(site)/(public)/auth/callback/route");
     const response = await GET(
       new NextRequest("http://localhost/auth/callback?next=/account&flow=email_change"),
     );

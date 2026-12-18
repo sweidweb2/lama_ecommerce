@@ -5,7 +5,6 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { Toaster } from "@/components/ui/sonner";
-import { ConditionalLayout } from "@/components/layout/ConditionalMain";
 import { TopNavigationLoader } from "@/components/feedback/TopNavigationLoader";
 
 // Main font: Bagina (see globals.css).
@@ -36,9 +35,7 @@ export default async function RootLayout({
           <TopNavigationLoader />
         </Suspense>
         <AuthProvider>
-          <Suspense fallback={<div className="flex min-h-screen flex-col"><main className="flex-1">{children}</main></div>}>
-            <ConditionalLayout>{children}</ConditionalLayout>
-          </Suspense>
+          {children}
         </AuthProvider>
         <Toaster />
         <Analytics />

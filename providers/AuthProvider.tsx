@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { IdleSessionWatcher } from "@/components/auth/IdleSessionWatcher";
@@ -251,12 +251,11 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
   // Derive role from profile
   const role = profile?.role ?? null;
 
-  const value: AuthContextValue = {
-    user,
-    profile,
-    role,
-    loading,
-  };
+  // Stable object so consumers only re-render when auth state actually changes.
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, profile, role, loading }),
+    [user, profile, role, loading],
+  );
 
   return (
     <AuthContext.Provider value={value}>

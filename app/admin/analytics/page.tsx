@@ -1,5 +1,5 @@
 import { AlertCircle } from "lucide-react"
-import { AnalyticsCharts } from "@/components/admin/analytics/AnalyticsCharts"
+import { AnalyticsCharts } from "@/components/admin/analytics/AnalyticsChartsLazy"
 import { AnalyticsStats } from "@/components/admin/analytics/AnalyticsStats"
 import { AdminDateRangeControls } from "@/components/admin/AdminDateRangeControls"
 import Link from "@/components/ui/link"

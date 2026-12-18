@@ -40,7 +40,7 @@ describe("Order invoice page ownership", () => {
   it("calls notFound when getOrderDetails returns null", async () => {
     getOrderDetails.mockResolvedValue(null);
     const { default: OrderInvoicePage } = await import(
-      "@/app/(public)/orders/[id]/invoice/page"
+      "@/app/(site)/(public)/orders/[id]/invoice/page"
     );
 
     await expect(
@@ -100,7 +100,7 @@ describe("Order invoice page ownership", () => {
     });
 
     const { default: OrderInvoicePage } = await import(
-      "@/app/(public)/orders/[id]/invoice/page"
+      "@/app/(site)/(public)/orders/[id]/invoice/page"
     );
 
     const element = await OrderInvoicePage({
