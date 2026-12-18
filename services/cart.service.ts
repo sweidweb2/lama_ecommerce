@@ -20,6 +20,8 @@ import {
   createCartItemForSession,
   getCartItemsWithProductsByCartId,
   getCartItemsWithProductsByCartIdForAdmin,
+  getCartSummaryByCartId,
+  getCartSummaryByCartIdForAdmin,
   hardDeleteCartItem,
   hardDeleteCartItemForSession,
   hardDeleteCartItemForAdmin,
@@ -228,16 +230,20 @@ export async function getCartWithItemsForSession(
 export async function getCartSummaryForSession(
   session: StorefrontOwner,
 ): Promise<{ itemCount: number; total: number }> {
-  const result = await getCartWithItemsForSession(session);
-  if (!result.success || !result.data) return { itemCount: 0, total: 0 };
-
-  let itemCount = 0;
-  let total = 0;
-  for (const item of result.data.items) {
-    itemCount += item.quantity;
-    total += item.unitPrice * item.quantity;
+  try {
+    const cartResult = await getCartForSession(session);
+    if (!cartResult.success || !cartResult.data) {
+      return { itemCount: 0, total: 0 };
+    }
+    // Lean query (quantity + prices only): this runs on every page load.
+    // Guest cart items need the service-role read, as in the full cart.
+    return session.kind === "user"
+      ? await getCartSummaryByCartId(cartResult.data.id)
+      : await getCartSummaryByCartIdForAdmin(cartResult.data.id);
+  } catch (error) {
+    console.error("Error in getCartSummaryForSession:", error);
+    return { itemCount: 0, total: 0 };
   }
-  return { itemCount, total };
 }
 
 /**

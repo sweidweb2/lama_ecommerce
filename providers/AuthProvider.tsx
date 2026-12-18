@@ -172,6 +172,13 @@ export function AuthProvider({ children, initialProfile }: AuthProviderProps) {
 
         if (result.success) {
           markHandoffDone(userId);
+          // Guest cart / wishlist rows now belong to the user: let the badges
+          // reload once (they otherwise load once per owner and may have
+          // read the account before the merge finished).
+          if (result.merged || result.cartMerged || result.wishlistClaimed) {
+            window.dispatchEvent(new Event("cart-updated"));
+            window.dispatchEvent(new Event("wishlist:updated"));
+          }
           return;
         }
         if (result.failedStep !== "auth") break;

@@ -80,33 +80,49 @@ export function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [searchOpen]);
 
+  // Wishlist badge: wait until the session (and role) is known, then load
+  // once per owner. Loading before that would request as "guest" and then
+  // again as the restored user; admins cannot shop, so they never request.
+  const wishlistOwner = loading
+    ? null
+    : role === ROLES.ADMIN
+      ? "admin"
+      : (user?.id ?? "guest");
+  const wishlistLoadedForRef = useRef<string | null>(null);
+  const wishlistSeqRef = useRef(0);
+
   useEffect(() => {
-    let cancelled = false;
+    if (!wishlistOwner || wishlistOwner === "admin") return;
+
     async function loadWishlistCount() {
+      const seq = ++wishlistSeqRef.current;
       try {
         // API route (not Server Action) — avoids soft-refresh / scroll jump on navigate.
         const res = await fetch("/api/wishlist/count", { cache: "no-store" });
         if (!res.ok) throw new Error("Failed to load wishlist count");
         const data = (await res.json()) as { count?: number };
-        if (!cancelled) setWishlistCount(Number(data.count) || 0);
+        // Only the newest response may update the badge.
+        if (seq === wishlistSeqRef.current) setWishlistCount(Number(data.count) || 0);
       } catch {
-        if (!cancelled) setWishlistCount(0);
+        if (seq === wishlistSeqRef.current) setWishlistCount(0);
       }
     }
-    void loadWishlistCount();
 
+    if (wishlistLoadedForRef.current !== wishlistOwner) {
+      wishlistLoadedForRef.current = wishlistOwner;
+      void loadWishlistCount();
+    }
+
+    // Later changes arrive via the "wishlist:updated" event, so page changes
+    // do not refetch the count.
     function onWishlistUpdated() {
       void loadWishlistCount();
     }
     window.addEventListener("wishlist:updated", onWishlistUpdated);
-
     return () => {
-      cancelled = true;
       window.removeEventListener("wishlist:updated", onWishlistUpdated);
     };
-    // Loads once per signed-in user (and for guests); later changes arrive via
-    // the "wishlist:updated" event, so page changes do not refetch the count.
-  }, [user?.id]);
+  }, [wishlistOwner]);
 
   // Hide navbar on admin routes
   if (pathname?.startsWith("/admin")) {
@@ -153,6 +169,8 @@ export function Navbar() {
     }
     return "User";
   };
+
+  const getUserFirstName = () => getUserDisplayName().split(" ")[0];
 
   const getUserInitials = () => {
     const name = getUserDisplayName();
@@ -265,16 +283,22 @@ export function Navbar() {
               </Link>
             )}
 
-            {/* User Menu - Show when logged in */}
+            {/* Account area: fixed width (the Sign In / Sign Up width) so the
+                icons beside it do not move when the session loads after
+                hydration. Signed-in users get avatar + first name in it. */}
+            <div className="hidden md:flex min-w-40 shrink-0 items-center justify-end">
             {isLoggedIn ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="relative hidden md:flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-background hover:border-primary/50 transition-all focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                    className="relative flex h-9 max-w-full min-w-0 items-center gap-2 rounded-full border-2 border-border bg-background pl-0.5 pr-3 hover:border-primary/50 transition-all focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                   >
-                    <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/80 text-primary-foreground text-xs font-semibold">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/80 text-primary-foreground text-xs font-semibold">
                       {getUserInitials()}
-                    </div>
+                    </span>
+                    <span className="max-w-24 truncate text-sm font-medium" aria-hidden>
+                      {getUserFirstName()}
+                    </span>
                     <span className="sr-only">Open user menu</span>
                   </button>
                 </DropdownMenuTrigger>
@@ -324,7 +348,7 @@ export function Navbar() {
               </DropdownMenu>
             ) : (
               /* Login/Signup buttons - Show when not logged in */
-              <div className="hidden md:flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <Link href={ROUTES.LOGIN}>
                   <Button variant="ghost" size="sm">
                     Sign In
@@ -335,6 +359,7 @@ export function Navbar() {
                 </Link>
               </div>
             )}
+            </div>
 
             {/* Mobile Menu */}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>

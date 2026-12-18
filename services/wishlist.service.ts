@@ -186,13 +186,17 @@ export async function toggleWishlistForSession(
   const owner = trimSession(session);
   const variantId = customisedProductId;
 
+  // The new state is returned with the result, so callers need no second
+  // status request to know whether the heart is filled.
   const inWishlist = await isInWishlistForSession(owner, variantId);
   if (inWishlist) {
-    return removeWishlistItemByVariantForSession(owner, variantId);
+    const removed = await removeWishlistItemByVariantForSession(owner, variantId);
+    return removed.success ? { ...removed, inWishlist: false } : removed;
   }
 
   const gate = await assertWishlistVariantActive(variantId);
   if (!gate.success) return gate;
 
-  return insertWishlistItemForSession(owner, variantId);
+  const inserted = await insertWishlistItemForSession(owner, variantId);
+  return inserted.success ? { ...inserted, inWishlist: true } : inserted;
 }

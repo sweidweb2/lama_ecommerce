@@ -1,5 +1,6 @@
 'use client'
 
+import Image from "next/image"
 import {
   Table,
   TableBody,
@@ -51,11 +52,14 @@ export function BrandsTable({
               </TableCell>
               <TableCell className="hidden sm:table-cell">
                 {brand.logo_image_url ? (
-                  <div className="h-10 w-10 overflow-hidden rounded-full bg-muted flex items-center justify-center">
-                    <img
+                  <div className="relative h-10 w-10 overflow-hidden rounded-full bg-muted">
+                    {/* Resized thumbnail, not the full upload. */}
+                    <Image
                       src={brand.logo_image_url}
                       alt={`${brand.name ?? "Brand"} logo`}
-                      className="h-full w-full object-cover"
+                      fill
+                      sizes="40px"
+                      className="object-cover"
                     />
                   </div>
                 ) : (

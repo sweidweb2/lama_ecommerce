@@ -70,14 +70,20 @@ export function SearchBar({
         onSearchChange?.(urlQuery)
     }, [urlQuery, onSearchChange])
 
-    const pushSearch = (nextQuery: string) => {
+    /**
+     * `replace` is used while typing (live search) so each pause does not add
+     * a browser history entry; submit / clear still push.
+     */
+    const pushSearch = (nextQuery: string, { replace = false } = {}) => {
         const trimmed = nextQuery.trim()
+        const navigate = (url: string) =>
+            replace ? router.replace(url) : router.push(url)
 
         if (href === ROUTES.SEARCH) {
             const params = new URLSearchParams()
             if (trimmed) params.set('q', trimmed)
             const qs = params.toString()
-            router.push(qs ? `${ROUTES.SEARCH}?${qs}` : ROUTES.SEARCH)
+            navigate(qs ? `${ROUTES.SEARCH}?${qs}` : ROUTES.SEARCH)
         } else {
             const current = (searchParams.get('search') || '').trim()
             if (trimmed === current) return
@@ -90,7 +96,7 @@ export function SearchBar({
             }
             params.delete('page')
             const qs = params.toString()
-            router.push(qs ? `${ROUTES.PRODUCTS}?${qs}` : ROUTES.PRODUCTS)
+            navigate(qs ? `${ROUTES.PRODUCTS}?${qs}` : ROUTES.PRODUCTS)
         }
         onNavigate?.()
     }
@@ -99,7 +105,7 @@ export function SearchBar({
         if (!isLiveCatalogSearch) return
         if (debounceRef.current) clearTimeout(debounceRef.current)
         debounceRef.current = setTimeout(() => {
-            pushSearch(nextQuery)
+            pushSearch(nextQuery, { replace: true })
         }, LIVE_SEARCH_DEBOUNCE_MS)
     }
 

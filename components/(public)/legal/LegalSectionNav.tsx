@@ -14,20 +14,47 @@ export function LegalSectionNav({ sections }: { sections: readonly LegalSection[
   const [activeSection, setActiveSection] = useState(sections[0]?.id ?? '')
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollPosition = window.scrollY + 150
+    // Section tops are measured once (and on resize), not on every scroll
+    // event; scroll work runs at most once per animation frame.
+    let sectionTops: { id: string; top: number }[] = []
+    let frame = 0
 
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const section = document.getElementById(sections[i].id)
-        if (section && section.offsetTop <= scrollPosition) {
-          setActiveSection(sections[i].id)
+    const measure = () => {
+      sectionTops = sections.flatMap((section) => {
+        const element = document.getElementById(section.id)
+        if (!element) return []
+        return [{ id: section.id, top: element.getBoundingClientRect().top + window.scrollY }]
+      })
+    }
+
+    const update = () => {
+      frame = 0
+      const scrollPosition = window.scrollY + 150
+      for (let i = sectionTops.length - 1; i >= 0; i--) {
+        if (sectionTops[i].top <= scrollPosition) {
+          setActiveSection(sectionTops[i].id)
           break
         }
       }
     }
 
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+
+    const handleResize = () => {
+      measure()
+      schedule()
+    }
+
+    measure()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', handleResize)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', handleResize)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
   }, [sections])
 
   const scrollToSection = (id: string) => {
