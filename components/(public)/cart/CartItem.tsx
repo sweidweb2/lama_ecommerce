@@ -4,13 +4,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Trash2, Plus, Minus } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
@@ -176,7 +170,7 @@ export function CartItem({
 
   return (
     <>
-      <div className="flex gap-2 sm:gap-4 rounded-2xl border border-border bg-secondary dark:bg-card p-3 sm:p-4" data-testid="cart-item" role="article" aria-label={`Cart item: ${product.name}`}>
+      <div className="flex gap-2 sm:gap-4 rounded-2xl border border-border bg-secondary p-3 sm:p-4" data-testid="cart-item" role="article" aria-label={`Cart item: ${product.name}`}>
         <div className="relative h-16 w-16 sm:h-20 sm:w-20 rounded-xl overflow-hidden bg-muted border border-border/40 shrink-0">
           <Image
             src={imageUrl}
@@ -281,13 +275,12 @@ export function CartItem({
         </button>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove item from cart</DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-2 text-sm text-muted-foreground mt-2">
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Remove item from cart"
+        description={
+          <>
             <p>
               Are you sure you want to remove{" "}
               <span className="font-semibold text-foreground">
@@ -296,28 +289,12 @@ export function CartItem({
               from your cart?
             </p>
             <p>This action cannot be undone. You can add it back later if needed.</p>
-          </div>
-
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleConfirmDelete}
-              loading={isDeleting}
-            >
-              Remove item
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+        confirmLabel="Remove item"
+        loading={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
     </>
   );
 }

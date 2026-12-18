@@ -265,7 +265,6 @@ export function ForceDeleteDialog({
             <Button
               type="button"
               variant="destructive"
-              className="!bg-red-600 !hover:bg-red-700 !text-white"
               onClick={handleDelete}
               disabled={!canDelete}
               loading={deleting}

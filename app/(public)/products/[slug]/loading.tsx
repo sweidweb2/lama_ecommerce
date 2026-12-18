@@ -7,12 +7,10 @@ import { RouteLoadingSignal } from "@/components/feedback/RouteLoadingSignal"
  */
 export default function ProductDetailLoading() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <RouteLoadingSignal />
-      <div className="bg-background">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <Skeleton className="h-4 w-48" />
-        </div>
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
+        <Skeleton className="h-4 w-48" />
       </div>
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 lg:pb-16 pt-6">

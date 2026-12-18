@@ -23,7 +23,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { OrderBreadcrumbs } from "@/components/(public)/orders/OrderBreadcrumbs";
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { getCurrentAuthUserIdFromComponent } from "@/repositories/auth.repository";
 import { getOrderDetails } from "@/services/order.service";
 import { getGuestSessionId } from "@/lib/auth/guest-session";
@@ -180,7 +180,17 @@ export default async function OrderDetailsPage({
   return (
     <div>
       {/* Breadcrumbs */}
-      <OrderBreadcrumbs orderId={order.id} />
+      <div className="container mx-auto px-4 py-4 md:py-6">
+        <Breadcrumbs
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Orders", href: "/orders" },
+            {
+              label: `Order #${order.id.substring(0, 8).toUpperCase()}`,
+            },
+          ]}
+        />
+      </div>
 
       <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 pb-12 sm:pb-16 lg:pb-20 xl:pb-24">
         {/* Header */}

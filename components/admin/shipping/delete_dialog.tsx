@@ -27,15 +27,8 @@ export function DeleteShippingZoneDialog({ zone, onDelete, showText = false }: D
         </>
       }
       onConfirm={async () => {
-        try {
-          await onDelete?.(zone.id)
-          return { success: true as const }
-        } catch (e) {
-          return {
-            success: false as const,
-            error: e instanceof Error ? e.message : "Delete failed",
-          }
-        }
+        await onDelete?.(zone.id)
+        return { success: true as const }
       }}
     />
   )

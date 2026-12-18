@@ -20,7 +20,7 @@ import { mainEditionLabel } from "@/lib/products/main-edition";
 import { getBrandsService } from "@/services/brand.service";
 import { getAdminCategoriesService } from "@/services/category.service";
 import { encryptOrderId } from "@/lib/utils/encryption";
-import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import {
   ADMIN_PRODUCTS_TABLE_PAGE_SIZE,
   parseAdminProductsListParams,
@@ -124,7 +124,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   return (
     <div className="space-y-6">
-      <AdminBreadcrumbs
+      <Breadcrumbs
         items={[
           { label: "Admin", href: "/admin" },
           { label: "Products" },

@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/utils";
 import { decryptOrderId } from "@/lib/utils/encryption";
 import { getCartWithItemsForAdminService } from "@/services/cart.service";
 import { CartDetailsSidebar } from "@/components/admin/cart/CartDetailsSidebar";
-import { CartDetailsBreadcrumbs } from "@/components/admin/cart/CartDetailsBreadcrumbs";
+import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { CartItemsTable, type CartItem } from "@/components/admin/cart/CartItemsTable";
 import { AddCartItemDialog } from "@/components/admin/cart/AddCartItemDialog";
 import { SubmitCartButton } from "@/components/admin/cart/submit_cart_button";
@@ -83,7 +83,18 @@ export default async function CartDetailsPage({
 
   return (
     <div>
-      <CartDetailsBreadcrumbs cartId={cart.id} />
+      <div className="container mx-auto px-4 py-4 md:py-6">
+        <Breadcrumbs
+          items={[
+            { label: "Admin", href: "/admin" },
+            { label: "Carts", href: "/admin/carts" },
+            {
+              label: `${cart.id.slice(0, 8)}...`,
+              className: "font-mono text-xs",
+            },
+          ]}
+        />
+      </div>
       <div className="container mx-auto px-4 py-6">
         <div className="space-y-6">
           {/* Header */}

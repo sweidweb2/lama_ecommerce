@@ -66,7 +66,7 @@ export function CartDetailsSidebar({ subtotal, itemCount = 0 }: CartDetailsSideb
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-secondary dark:bg-card p-4 space-y-3">
+    <div className="rounded-2xl border border-border bg-secondary p-4 space-y-3">
       <h2 className="text-lg font-black tracking-tight">Order Summary</h2>
 
       <div className="space-y-1.5 text-sm">

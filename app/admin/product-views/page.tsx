@@ -11,7 +11,7 @@ import {
   TrendingUp,
   BarChart3,
 } from "lucide-react";
-import { ProductsSectionBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { ProductsSectionBreadcrumbs } from "@/components/common/Breadcrumbs";
 
 function formatNumber(num: number): string {
   return new Intl.NumberFormat("en-US").format(num);

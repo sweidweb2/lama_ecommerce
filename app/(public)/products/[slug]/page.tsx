@@ -7,7 +7,7 @@ import { getProductBySlugService, getRelatedProductsService } from '@/services/p
 import { canUserReviewProductService, getProductReviewsService } from '@/services/review.service'
 import { getProductQuestionsService } from '@/services/product_question.service'
 import { productToMetadata } from '@/lib/seo/metadata'
-import { ProductBreadcrumbs } from '@/components/(public)/products/ProductBreadcrumbs'
+import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { ProductMediaGallery } from '@/components/(public)/products/product_details/ProductMediaGallery'
 import { ProductCoreInfo } from '@/components/(public)/products/product_details/ProductCoreInfo'
 import { ProductPricing } from '@/components/(public)/products/product_details/ProductPricing'
@@ -151,17 +151,20 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   const initialEditionId = pickInitialEdition(editions, variants)
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       {/* Track product view (client-side) */}
       <ProductViewTracker productId={product.id} />
       
       {/* Breadcrumbs */}
-      <div className="bg-background">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <ProductBreadcrumbs 
-            productName={product.name}
-          />
-        </div>
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <Breadcrumbs
+          className="py-4 md:py-6"
+          items={[
+            { label: 'Home', href: '/' },
+            { label: 'Products', href: '/products' },
+            { label: product.name },
+          ]}
+        />
       </div>
 
       {/* Main Content */}

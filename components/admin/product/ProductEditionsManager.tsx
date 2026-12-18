@@ -6,14 +6,8 @@ import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ConfirmDialog } from "@/components/common/ConfirmDialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -528,31 +522,21 @@ export function ProductEditionsManager({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Delete edition</DialogTitle>
-            <DialogDescription>
-              {deletingVariantCount > 0
-                ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s), so it can't be deleted. To stop selling it, hide it instead (the eye button): it leaves the store and past orders keep it. Or move or delete its variants first.`
-                : `Delete "${deleting?.name}"? Past orders keep the edition name.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(null)} disabled={isDeleting}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              loading={isDeleting}
-              disabled={deletingVariantCount > 0}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        contentClassName="max-w-md"
+        title="Delete edition"
+        description={
+          deletingVariantCount > 0
+            ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s), so it can't be deleted. To stop selling it, hide it instead (the eye button): it leaves the store and past orders keep it. Or move or delete its variants first.`
+            : `Delete "${deleting?.name}"? Past orders keep the edition name.`
+        }
+        confirmLabel="Delete"
+        loading={isDeleting}
+        confirmDisabled={deletingVariantCount > 0}
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

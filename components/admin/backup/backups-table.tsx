@@ -11,14 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -144,43 +138,29 @@ function DeleteBackupDialog({ backup }: { backup: BackupRow }) {
         <Trash2 className="h-4 w-4" />
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete leftover record</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 text-sm text-muted-foreground mt-2">
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Delete leftover record"
+        description={
+          <>
             <p>
               Delete metadata row{" "}
               <span className="font-semibold text-foreground">{backup.name}</span>?
             </p>
             <p>This only removes the list entry. It does not delete any SQL file.</p>
+          </>
+        }
+        confirmLabel="Delete"
+        loading={isDeleting}
+        onConfirm={handleDelete}
+      >
+        {error && (
+          <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive mt-4">
+            {error}
           </div>
-          {error && (
-            <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive mt-4">
-              {error}
-            </div>
-          )}
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDelete}
-              loading={isDeleting}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+      </ConfirmDialog>
     </>
   );
 }
