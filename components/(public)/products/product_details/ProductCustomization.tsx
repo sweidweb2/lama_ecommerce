@@ -219,12 +219,22 @@ export function ProductCustomization({
   }, [hasEditions, selectedEdition, colors.length, sizes.length, materials.length, selectedColor, selectedSize, selectedMaterial])
 
   const isAvailable = hasRequiredSelections && selectedVariant && selectedVariant.quantity_stock > 0
+  // An edition shown before it has any variant: its price is visible, but
+  // there is nothing to buy yet.
+  const selectedEditionUnavailable = Boolean(selectedEdition) && variants.length === 0
   const maxQuantity = selectedVariant?.quantity_stock || 0
 
   const handleAddToCart = async () => {
     // Double-click protection: check ref immediately (faster than state)
     if (isProcessingRef.current) {
       return // Already processing, ignore this click
+    }
+
+    if (selectedEditionUnavailable) {
+      toast.error('Unavailable', {
+        description: 'This edition is not available yet.',
+      })
+      return
     }
 
     // Check for required selections and show awareness messages
@@ -444,15 +454,16 @@ export function ProductCustomization({
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
+                  // Unavailable editions stay selectable so shoppers can see
+                  // their price; the buy button explains they can't be bought.
                   onClick={() => handleEditionChange(edition.id)}
-                  disabled={!isPurchasable}
                   data-testid="edition-option"
                   className={cn(
                     "rounded-lg border-2 p-3 text-left transition-all",
                     isSelected
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:border-primary/50",
-                    !isPurchasable && "opacity-50 cursor-not-allowed",
+                    !isPurchasable && !isSelected && "opacity-60",
                   )}
                 >
                   <span className="flex items-baseline justify-between gap-2">
@@ -673,9 +684,12 @@ export function ProductCustomization({
           loading={isAddingToCart}
           loadingText="Adding to cart"
           variant={!hasRequiredSelections ? 'outline' : 'default'}
+          disabled={selectedEditionUnavailable}
         >
           <ShoppingCart className="mr-2 h-5 w-5" />
-          {!hasRequiredSelections
+          {selectedEditionUnavailable
+            ? 'Unavailable'
+            : !hasRequiredSelections
             ? 'Add to Cart'
             : !isAvailable
             ? 'Out of Stock'
