@@ -335,9 +335,8 @@ export function ProductViewsTable({
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="space-y-4">
-        {/* Marketing Filters */}
+      {/* Filters: one row on desktop (2 columns on tablets, stacked on phones) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
         <div className="space-y-1">
           <Label htmlFor="filter-marketing" className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" />
@@ -359,40 +358,36 @@ export function ProductViewsTable({
             </SelectContent>
           </Select>
         </div>
-
-        {/* Other Filters */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 items-end">
-          <div className="space-y-1">
-            <Label htmlFor="filter-product-name">Product Name</Label>
-            <Input
-              id="filter-product-name"
-              placeholder="Search product..."
-              value={productNameFilter}
-              onChange={(e) => setProductNameFilter(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="filter-user-name">User Name</Label>
-            <Input
-              id="filter-user-name"
-              placeholder="Search user..."
-              value={userNameFilter}
-              onChange={(e) => setUserNameFilter(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="filter-viewer-type">Viewer Type</Label>
-            <Select value={viewerTypeFilter} onValueChange={setViewerTypeFilter}>
-              <SelectTrigger id="filter-viewer-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="user">Logged In</SelectItem>
-                <SelectItem value="guest">Guest</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="space-y-1">
+          <Label htmlFor="filter-product-name">Product Name</Label>
+          <Input
+            id="filter-product-name"
+            placeholder="Search product..."
+            value={productNameFilter}
+            onChange={(e) => setProductNameFilter(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="filter-user-name">User Name</Label>
+          <Input
+            id="filter-user-name"
+            placeholder="Search user..."
+            value={userNameFilter}
+            onChange={(e) => setUserNameFilter(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="filter-viewer-type">Viewer Type</Label>
+          <Select value={viewerTypeFilter} onValueChange={setViewerTypeFilter}>
+            <SelectTrigger id="filter-viewer-type" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="user">Logged In</SelectItem>
+              <SelectItem value="guest">Guest</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
