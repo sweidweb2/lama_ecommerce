@@ -204,7 +204,9 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
                     Try again
                   </a>
                 </div>
-              ) : variants.length > 0 ? (
+              ) : variants.length > 0 || editions.length > 0 ? (
+                // Editions show even before they have variants (name + price,
+                // marked Unavailable), so the picker renders for them too.
                 <ProductCustomization
                   productId={product.id}
                   variants={variants}
