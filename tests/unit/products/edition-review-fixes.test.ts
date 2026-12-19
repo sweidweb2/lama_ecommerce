@@ -73,7 +73,7 @@ describe("storefront choices", () => {
     ...extra,
   });
 
-  it("leaves out editions with no variants", () => {
+  it("shows editions with no variants (with their price, not buyable)", () => {
     const result = buildStorefrontChoices(
       product,
       [edition("e2", "Copy A"), edition("e3", "Copy B")],
@@ -82,7 +82,18 @@ describe("storefront choices", () => {
         { id: "v2", edition_id: "e2" },
       ],
     );
-    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e2"]);
+    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e2", "e3"]);
+    expect(result.variants.some((v) => v.edition_id === "e3")).toBe(false);
+  });
+
+  it("shows editions even when no variant exists at all", () => {
+    const result = buildStorefrontChoices(
+      product,
+      [edition("e2", "Copy A"), edition("e3", "Copy B")],
+      [],
+    );
+    expect(result.choices.map((c) => c.id)).toEqual(["e2", "e3"]);
+    expect(result.variants).toEqual([]);
   });
 
   it("leaves out hidden editions and their variants", () => {
