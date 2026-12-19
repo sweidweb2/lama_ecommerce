@@ -44,11 +44,11 @@ export function variantChoiceName(
 }
 
 /**
- * Storefront choices for a product page: the main product (when it has
- * variants) followed by every edition that is not hidden. An edition with no
- * variants is still shown, with its price, like a product with no variants:
- * the picker marks it unavailable and it cannot be bought. Hidden editions
- * and their variants are left out. Variants
+ * Storefront choices for a product page: the main product, always first,
+ * followed by every edition that is not hidden. A choice with no variants
+ * (main or edition) is still shown, with its price, like a product with no
+ * variants: the picker marks it unavailable and it cannot be bought. Hidden
+ * editions and their variants are left out. Variants
  * of the main product get MAIN_EDITION_KEY as edition_id so the picker, prices
  * and gallery treat the main product like any other choice. When no edition is
  * left, the product is shown like one without editions (no picker).
@@ -92,7 +92,6 @@ export function buildStorefrontChoices<
     return { choices: [], variants: buyableVariants };
   }
 
-  const hasMainVariants = buyableVariants.some((variant) => !variant.edition_id);
   const mainChoice = {
     id: MAIN_EDITION_KEY,
     product_id: product.id,
@@ -106,7 +105,7 @@ export function buildStorefrontChoices<
   } as E;
 
   return {
-    choices: hasMainVariants ? [mainChoice, ...visibleEditions] : visibleEditions,
+    choices: [mainChoice, ...visibleEditions],
     variants: buyableVariants.map((variant) =>
       variant.edition_id ? variant : { ...variant, edition_id: MAIN_EDITION_KEY },
     ),

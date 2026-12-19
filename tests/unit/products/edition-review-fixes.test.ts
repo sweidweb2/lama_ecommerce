@@ -92,7 +92,7 @@ describe("storefront choices", () => {
       [edition("e2", "Copy A"), edition("e3", "Copy B")],
       [],
     );
-    expect(result.choices.map((c) => c.id)).toEqual(["e2", "e3"]);
+    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e2", "e3"]);
     expect(result.variants).toEqual([]);
   });
 
