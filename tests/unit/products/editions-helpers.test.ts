@@ -175,10 +175,15 @@ describe("main product choice helpers", () => {
     expect(result.variants.map((v) => v.edition_id)).toEqual([MAIN_EDITION_KEY, "e2"]);
   });
 
-  it("hides the main product when it has no variants", async () => {
-    const { buildStorefrontChoices } = await import("@/lib/products/main-edition");
+  it("keeps the main product first even when it has no variants", async () => {
+    const { buildStorefrontChoices, MAIN_EDITION_KEY } = await import(
+      "@/lib/products/main-edition"
+    );
     const result = buildStorefrontChoices(product, [copyA], [{ id: "v2", edition_id: "e2" }]);
-    expect(result.choices.map((c) => c.id)).toEqual(["e2"]);
+    expect(result.choices.map((c) => [c.id, c.price])).toEqual([
+      [MAIN_EDITION_KEY, 100],
+      ["e2", 60],
+    ]);
   });
 
   it("leaves products without editions unchanged", async () => {
