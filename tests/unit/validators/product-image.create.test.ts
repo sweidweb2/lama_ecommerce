@@ -2,39 +2,38 @@ import { describe, expect, it } from "vitest";
 import { addProductImageSchema } from "@/lib/validators/product_image/create";
 
 const productId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
-const variantId = "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
 
 describe("addProductImageSchema", () => {
-  it("accepts product_id only", () => {
+  it("accepts product_id only (a general photo)", () => {
     const result = addProductImageSchema.safeParse({ product_id: productId });
     expect(result.success).toBe(true);
-  });
-
-  it("accepts optional customised_product_id", () => {
-    const result = addProductImageSchema.safeParse({
-      product_id: productId,
-      customised_product_id: variantId,
-    });
-    expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.customised_product_id).toBe(variantId);
+      expect(result.data.color).toBeNull();
     }
   });
 
-  it("accepts null customised_product_id", () => {
+  it("accepts an optional color", () => {
     const result = addProductImageSchema.safeParse({
       product_id: productId,
-      customised_product_id: null,
+      color: " #EF4444 ",
     });
     expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.color).toBe("#EF4444");
+    }
   });
 
-  it("rejects invalid customised_product_id", () => {
+  it("treats an empty color as a general photo", () => {
+    const result = addProductImageSchema.safeParse({ product_id: productId, color: "" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.color).toBeNull();
+    }
+  });
+
+  it("rejects a color that is too long", () => {
     expect(
-      addProductImageSchema.safeParse({
-        product_id: productId,
-        customised_product_id: "not-a-uuid",
-      }).success,
+      addProductImageSchema.safeParse({ product_id: productId, color: "x".repeat(31) }).success,
     ).toBe(false);
   });
 });

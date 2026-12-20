@@ -17,7 +17,8 @@ import { formatPrice } from "@/lib/utils"
 import { EditVariantDialog } from "./EditVariantDialog"
 import { DeleteVariantDialog } from "./DeleteVariantDialog"
 import { resolveVariantUnitPrice } from "@/lib/pricing/variant-price"
-import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
+import { displayColorName } from "@/lib/products/variant-label"
+import { getColorSwatch } from "@/lib/constants/color-palette"
 import type { ProductEdition } from "@/types/product"
 
 export interface ProductVariant {
@@ -36,36 +37,67 @@ export interface ProductVariant {
 interface VariantsTableProps {
   variants: ProductVariant[]
   productPrice: number
-  /** Name of the main product choice (variants with no edition). */
-  mainLabel?: string
   editions?: ProductEdition[]
 }
 
-const VARIANTS_PER_PAGE = 10
-const MAX_PAGES = 10
+const VARIANTS_PER_PAGE = 15
+
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number
+  totalPages: number
+  onChange: (page: number) => void
+}) {
+  return (
+    <div className="flex items-center justify-center gap-2">
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        aria-label="Previous page"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      <span className="text-sm text-muted-foreground">
+        Page {page} of {totalPages}
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= totalPages}
+        aria-label="Next page"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
+  )
+}
 
 export function VariantsTable({
   variants,
   productPrice,
-  mainLabel,
   editions = [],
 }: VariantsTableProps) {
   const hasEditions = editions.length > 0
-  const mainName = mainEditionLabel(mainLabel)
   const editionById = useMemo(
     () => new Map(editions.map((edition) => [edition.id, edition])),
     [editions],
   )
-  // "all", MAIN_EDITION_KEY, or an edition id.
+  // "all" or an edition id.
   const [editionTab, setEditionTab] = useState<string>("all")
   const [currentPage, setCurrentPage] = useState(1)
 
-  // Variant count per tab (main product and each edition).
+  // Variant count per edition tab.
   const countByEdition = useMemo(() => {
     const counts = new Map<string, number>()
     for (const variant of variants) {
-      const key = variant.edition_id ?? MAIN_EDITION_KEY
-      counts.set(key, (counts.get(key) ?? 0) + 1)
+      if (!variant.edition_id) continue
+      counts.set(variant.edition_id, (counts.get(variant.edition_id) ?? 0) + 1)
     }
     return counts
   }, [variants])
@@ -73,59 +105,41 @@ export function VariantsTable({
   // Variants of the selected tab.
   const filteredVariants = useMemo(() => {
     if (editionTab === "all") return variants
-    return variants.filter(
-      (variant) => (variant.edition_id ?? MAIN_EDITION_KEY) === editionTab,
-    )
+    return variants.filter((variant) => variant.edition_id === editionTab)
   }, [variants, editionTab])
 
   // The Edition column only adds information on the "All" tab.
   const showEditionColumn = hasEditions && editionTab === "all"
-  const selectedTabName =
-    editionTab === MAIN_EDITION_KEY
-      ? mainName
-      : editionById.get(editionTab)?.name ?? ""
+  const selectedTabName = editionById.get(editionTab)?.name ?? ""
 
-  // Calculate pagination
-  const maxVariantsToShow = MAX_PAGES * VARIANTS_PER_PAGE
-  const limitedFilteredVariants = useMemo(() => {
-    return filteredVariants.slice(0, maxVariantsToShow)
-  }, [filteredVariants, maxVariantsToShow])
+  const totalPages = Math.max(1, Math.ceil(filteredVariants.length / VARIANTS_PER_PAGE))
+  const page = Math.min(currentPage, totalPages)
 
-  const totalPages = useMemo(() => {
-    return Math.min(
-      Math.ceil(limitedFilteredVariants.length / VARIANTS_PER_PAGE),
-      MAX_PAGES
-    )
-  }, [limitedFilteredVariants.length])
-
-  // Paginate the filtered results
   const paginatedVariants = useMemo(() => {
-    const startIndex = (currentPage - 1) * VARIANTS_PER_PAGE
-    const endIndex = startIndex + VARIANTS_PER_PAGE
-    return limitedFilteredVariants.slice(startIndex, endIndex)
-  }, [limitedFilteredVariants, currentPage])
+    const startIndex = (page - 1) * VARIANTS_PER_PAGE
+    return filteredVariants.slice(startIndex, startIndex + VARIANTS_PER_PAGE)
+  }, [filteredVariants, page])
 
   const handleTabChange = (value: string) => {
     setEditionTab(value)
     setCurrentPage(1)
   }
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const handlePageChange = (next: number) => {
+    setCurrentPage(next)
   }
 
   if (variants.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        <p>No product variants available.</p>
+        <p>No variants yet. Use &quot;Add variants&quot; above to create them.</p>
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      {/* Variants per choice: main product and each edition */}
+      {/* Variants per edition */}
       {hasEditions && (
         <Tabs value={editionTab} onValueChange={handleTabChange}>
           <TabsList
@@ -135,13 +149,6 @@ export function VariantsTable({
             <TabsTrigger value="all" className="px-3">
               All
               <span className="ml-1.5 text-xs text-muted-foreground">{variants.length}</span>
-            </TabsTrigger>
-            <TabsTrigger value={MAIN_EDITION_KEY} className="px-3">
-              {mainName}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">(main)</span>
-              <span className="ml-1.5 text-xs text-muted-foreground">
-                {countByEdition.get(MAIN_EDITION_KEY) ?? 0}
-              </span>
             </TabsTrigger>
             {editions.map((edition) => (
               <TabsTrigger key={edition.id} value={edition.id} className="px-3">
@@ -158,41 +165,8 @@ export function VariantsTable({
         </Tabs>
       )}
 
-      {/* Pagination - Top */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage <= 1}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <Button
-                key={page}
-                variant={currentPage === page ? 'default' : 'outline'}
-                size="sm"
-                className="w-9"
-                onClick={() => handlePageChange(page)}
-              >
-                {page}
-              </Button>
-            ))}
-          </div>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage >= totalPages}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+        <Pagination page={page} totalPages={totalPages} onChange={handlePageChange} />
       )}
 
       {/* Table */}
@@ -215,7 +189,7 @@ export function VariantsTable({
               <TableRow>
                 <TableCell colSpan={showEditionColumn ? 8 : 7} className="text-center py-8 text-muted-foreground">
                   {filteredVariants.length === 0
-                    ? `No variants for ${selectedTabName} yet. Add one with "Create Customized Product", or tick it under "Also add to" when editing a variant.`
+                    ? `No variants for ${selectedTabName} yet. Use "Add variants" above, or copy existing variants to it from their edit button.`
                     : "No variants on this page."}
                 </TableCell>
               </TableRow>
@@ -226,7 +200,7 @@ export function VariantsTable({
                     <TableCell className="max-w-[160px] truncate font-medium">
                       {variant.edition_id
                         ? editionById.get(variant.edition_id)?.name ?? "—"
-                        : mainName}
+                        : "—"}
                       {variant.edition_id && editionById.get(variant.edition_id)?.is_hidden && (
                         <span className="ml-1 text-xs font-normal text-destructive">(hidden)</span>
                       )}
@@ -237,10 +211,12 @@ export function VariantsTable({
                       <div className="flex items-center gap-2 max-w-[200px]">
                         <div
                           className="w-4 h-4 rounded-full border border-border shrink-0"
-                          style={{ backgroundColor: variant.color }}
+                          style={{ backgroundColor: getColorSwatch(variant.color) }}
                           title={variant.color}
                         />
-                        <span className="truncate">{variant.color}</span>
+                        <span className="truncate" title={variant.color}>
+                          {displayColorName(variant.color)}
+                        </span>
                       </div>
                     ) : (
                       "—"
@@ -262,8 +238,11 @@ export function VariantsTable({
                   </TableCell>
                   <TableCell>
                     {variant.price_override !== null && variant.price_override !== undefined ? (
-                      <span className="font-semibold" title="Variant price override">
-                        {formatPrice(variant.price_override)}
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold">{formatPrice(variant.price_override)}</span>
+                        <span className="rounded border px-1 text-[10px] text-muted-foreground">
+                          special
+                        </span>
                       </span>
                     ) : (
                       <span
@@ -286,7 +265,6 @@ export function VariantsTable({
                       <EditVariantDialog
                         variant={variant}
                         productPrice={productPrice}
-                        mainLabel={mainLabel}
                         editions={editions}
                       />
                       <DeleteVariantDialog variant={variant} />
@@ -299,41 +277,8 @@ export function VariantsTable({
         </Table>
       </TableWrapper>
 
-      {/* Pagination - Bottom */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-4">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage <= 1}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <Button
-                key={page}
-                variant={currentPage === page ? 'default' : 'outline'}
-                size="sm"
-                className="w-9"
-                onClick={() => handlePageChange(page)}
-              >
-                {page}
-              </Button>
-            ))}
-          </div>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage >= totalPages}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+        <Pagination page={page} totalPages={totalPages} onChange={handlePageChange} />
       )}
     </div>
   )

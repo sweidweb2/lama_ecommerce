@@ -97,51 +97,50 @@ describe("createProductWithVariantsSchema", () => {
 });
 
 describe("createProductWithVariantsSchema with editions", () => {
-  const copyA = { key: "ed-a", name: "Copy A", description: null, price: 60 };
-  const copyB = { key: "ed-b", name: "Copy B", price: null };
+  const original = { key: "ed-o", name: "Original", price: null };
+  const copyA = { key: "ed-a", name: "Copy A", price: 60 };
 
   const issuesAt = (result: ReturnType<typeof createProductWithVariantsSchema.safeParse>) =>
     result.success ? [] : result.error.issues.map((issue) => issue.path.join("."));
 
-  it("accepts editions with variants sold as several options", () => {
+  it("accepts editions with a variant sold in several editions", () => {
     const result = createProductWithVariantsSchema.safeParse({
       ...validProduct,
-      main_edition_label: "Original",
-      editions: [copyA, copyB],
-      variants: [{ ...validVariant, edition_keys: ["main", "ed-a"] }],
+      editions: [original, copyA],
+      variants: [{ ...validVariant, edition_keys: ["ed-o", "ed-a"] }],
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.editions[1].price).toBeNull();
-      expect(result.data.variants[0].edition_keys).toEqual(["main", "ed-a"]);
+      expect(result.data.editions[0].price).toBeNull();
+      expect(result.data.variants[0].edition_keys).toEqual(["ed-o", "ed-a"]);
     }
   });
 
-  it("allows the same color/size/material in different options", () => {
+  it("allows the same color/size/material in different editions", () => {
     const result = createProductWithVariantsSchema.safeParse({
       ...validProduct,
-      editions: [copyA],
+      editions: [original, copyA],
       variants: [
-        { ...validVariant, sku_variant: null, edition_keys: ["main"] },
+        { ...validVariant, sku_variant: null, edition_keys: ["ed-o"] },
         { ...validVariant, sku_variant: null, edition_keys: ["ed-a"] },
       ],
     });
     expect(result.success).toBe(true);
   });
 
-  it("rejects the same combination twice in one option", () => {
+  it("rejects the same combination twice in one edition", () => {
     const result = createProductWithVariantsSchema.safeParse({
       ...validProduct,
-      editions: [copyA],
+      editions: [original, copyA],
       variants: [
-        { ...validVariant, sku_variant: null, edition_keys: ["main", "ed-a"] },
+        { ...validVariant, sku_variant: null, edition_keys: ["ed-o", "ed-a"] },
         { ...validVariant, sku_variant: null, edition_keys: ["ed-a"] },
       ],
     });
     expect(issuesAt(result)).toContain("variants.1.color");
   });
 
-  it("requires every variant to pick an option when there are editions", () => {
+  it("requires every variant to pick an edition when there are editions", () => {
     const result = createProductWithVariantsSchema.safeParse({
       ...validProduct,
       editions: [copyA],
@@ -150,35 +149,30 @@ describe("createProductWithVariantsSchema with editions", () => {
     expect(issuesAt(result)).toContain("variants.0.edition_keys");
   });
 
-  it("rejects an option that is not one of the editions", () => {
-    const result = createProductWithVariantsSchema.safeParse({
-      ...validProduct,
-      editions: [copyA],
-      variants: [{ ...validVariant, edition_keys: ["ed-missing"] }],
-    });
-    expect(issuesAt(result)).toContain("variants.0.edition_keys");
+  it("rejects the old main-product option and unknown editions", () => {
+    for (const keys of [["main"], ["ed-missing"]]) {
+      const result = createProductWithVariantsSchema.safeParse({
+        ...validProduct,
+        editions: [copyA],
+        variants: [{ ...validVariant, edition_keys: keys }],
+      });
+      expect(issuesAt(result)).toContain("variants.0.edition_keys");
+    }
   });
 
-  it("rejects duplicate edition names and a name equal to the main product", () => {
+  it("rejects duplicate edition names", () => {
     const result = createProductWithVariantsSchema.safeParse({
       ...validProduct,
-      main_edition_label: "Original",
-      editions: [
-        { ...copyA, name: "Original" },
-        copyB,
-        { ...copyB, key: "ed-c", name: "copy b" },
-      ],
-      variants: [{ ...validVariant, edition_keys: ["main"] }],
+      editions: [original, copyA, { ...copyA, key: "ed-c", name: "copy a" }],
+      variants: [{ ...validVariant, edition_keys: ["ed-o"] }],
     });
-    const paths = issuesAt(result);
-    expect(paths).toContain("editions.0.name");
-    expect(paths).toContain("editions.2.name");
+    expect(issuesAt(result)).toContain("editions.2.name");
   });
 
   it("needs confirmation for a free edition", () => {
     const base = {
       ...validProduct,
-      variants: [{ ...validVariant, edition_keys: ["main"] }],
+      variants: [{ ...validVariant, edition_keys: ["ed-a"] }],
     };
     expect(
       createProductWithVariantsSchema.safeParse({ ...base, editions: [{ ...copyA, price: 0 }] })
@@ -192,11 +186,11 @@ describe("createProductWithVariantsSchema with editions", () => {
     ).toBe(true);
   });
 
-  it("without editions ignores the main option and rejects edition options", () => {
+  it("without editions rejects edition options", () => {
     expect(
       createProductWithVariantsSchema.safeParse({
         ...validProduct,
-        variants: [{ ...validVariant, edition_keys: ["main"] }],
+        variants: [{ ...validVariant, edition_keys: [] }],
       }).success,
     ).toBe(true);
     const result = createProductWithVariantsSchema.safeParse({

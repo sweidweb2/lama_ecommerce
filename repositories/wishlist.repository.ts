@@ -6,7 +6,6 @@ import {
   scopeQueryToOwner,
 } from "@/lib/repositories/storefront-owner-query";
 import type { StorefrontOwner } from "@/types/storefront-owner";
-import { variantChoiceName } from "@/lib/products/main-edition";
 
 const WISHLIST_SELECT = `
   id,
@@ -30,10 +29,6 @@ const WISHLIST_SELECT = `
       slug,
       description,
       price,
-      main_edition_label,
-      editions:product_editions!product_editions_product_id_fkey (
-        id
-      ),
       is_active,
       is_featured,
       is_trending,
@@ -66,7 +61,7 @@ export type MappedWishlistItem = {
     color: string | null;
     size: string | null;
     material: string | null;
-    /** Choice name (edition, or the main product name); null when the product has no editions. */
+    /** Edition name; null when the product has no editions. */
     edition: string | null;
   };
   product: Record<string, unknown> | null;
@@ -109,13 +104,7 @@ export function mapWishlistJoinRow(item: {
     color: customised.color,
     size: customised.size,
     material: customised.material,
-    edition: variantChoiceName(
-      customised.edition?.name,
-      customised.products as
-        | { main_edition_label?: string | null; editions?: unknown[] | null }
-        | null
-        | undefined,
-    ),
+    edition: customised.edition?.name ?? null,
   };
 
   const productData = customised.products;

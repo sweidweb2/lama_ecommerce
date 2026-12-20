@@ -20,13 +20,13 @@ import { ProductQA } from '@/components/(public)/products/product_details/Produc
 import { ProductRelated } from '@/components/(public)/products/product_details/ProductRelated'
 import { ProductMetadata } from '@/components/(public)/products/product_details/ProductMetadata'
 import { ProductViewTracker } from '@/components/(public)/products/product_details/ProductViewTracker'
-import { buildStorefrontChoices } from '@/lib/products/main-edition'
+import { buildStorefrontChoices } from '@/lib/products/editions'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ProductEdition, ProductVariant } from '@/types/product'
 
 /**
- * First choice that can be bought (in stock, else with variants, else first).
- * Choices are in display order, so the main product wins when it is in stock.
+ * First edition that can be bought (in stock, else with variants, else first).
+ * Editions are in display order, so the first one wins when it is in stock.
  */
 function pickInitialEdition(
   editions: ProductEdition[],
@@ -130,10 +130,10 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
   const editionsUnavailable =
     editionsResult.failed && productVariants.some((variant) => variant.edition_id)
 
-  // The main product is a choice of its own beside the editions.
+  // Hidden editions and their variants are left out.
   const { choices: editions, variants } = editionsUnavailable
     ? { choices: [] as ProductEdition[], variants: [] as ProductVariant[] }
-    : buildStorefrontChoices(product, editionsResult.editions, productVariants)
+    : buildStorefrontChoices(editionsResult.editions, productVariants)
 
   const initialEditionId = pickInitialEdition(editions, variants)
 

@@ -5,7 +5,6 @@ import { revalidateStorefrontCatalog } from "@/lib/cache/revalidate-catalog";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { isMainEditionKey } from "@/lib/products/main-edition";
 import {
   firstZodMessage,
   formBool,
@@ -23,22 +22,21 @@ import {
   uploadAndAddProductImageService,
   changePrimaryProductImageService,
   deleteProductImageService,
+  setProductImageColorService,
 } from "@/services/product_image.service";
 import { addProductImageSchema } from "@/lib/validators/product_image/create";
 import {
   createProductVariantService,
   createProductVariantForEditionsService,
   copyProductVariantToEditionsService,
+  generateProductVariantsService,
   updateProductVariantService,
   deleteProductVariantService,
   getProductVariantsByProductIdService,
 } from "@/services/product_variant.service";
 import { getAdminProductsService } from "@/services/product.service";
-import {
-  createProductEditionService,
-  updateMainEditionLabelService,
-} from "@/services/product_edition.service";
-import { createProductVariantSchema } from "@/lib/validators/product_variant/create";
+import { createProductEditionService } from "@/services/product_edition.service";
+import { generateProductVariantsSchema } from "@/lib/validators/product_variant/generate";
 import { updateProductVariantSchema } from "@/lib/validators/product_variant/update";
 import type { ProductWithRelations } from "@/types/product";
 import type { ProductVariant } from "@/types/product";
@@ -121,7 +119,6 @@ export async function createProductAction(
       is_featured: formBool(formData, "is_featured"),
       is_trending: formBool(formData, "is_trending"),
       is_active: formBool(formData, "is_active"),
-      main_edition_label: formString(formData, "main_edition_label"),
       editions: editionsRaw,
       variants: variantsRaw,
     });
@@ -129,7 +126,6 @@ export async function createProductAction(
     const {
       variants,
       editions: editionDrafts,
-      main_edition_label: mainEditionLabelInput,
       ...productPayload
     } = parsed;
 
@@ -145,24 +141,17 @@ export async function createProductAction(
     let variantError: string | undefined;
     let variantsCreated = 0;
 
-    // Editions first (main product name, then each edition in form order),
-    // so variant rows can be created for them. Form keys -> real ids.
+    // Editions first (in form order), so variant rows can be created for
+    // them. Form keys -> real ids.
     const editionIdByKey = new Map<string, string>();
     let editionsFailed = false;
     if (editionDrafts.length > 0) {
       try {
-        if (mainEditionLabelInput) {
-          await updateMainEditionLabelService({
-            product_id: created.id,
-            label: mainEditionLabelInput,
-          });
-        }
         for (let index = 0; index < editionDrafts.length; index += 1) {
           const draft = editionDrafts[index];
           const edition = await createProductEditionService({
             product_id: created.id,
             name: draft.name,
-            description: draft.description,
             price: draft.price,
             sort_order: index,
             allow_free: draft.allow_free,
@@ -193,9 +182,9 @@ export async function createProductAction(
         };
         let createdVariant: ProductVariant | null;
         if (editionDrafts.length > 0) {
-          // One row per chosen option (main product and/or editions).
-          const choiceIds = Array.from(new Set(variant.edition_keys)).map((key) =>
-            isMainEditionKey(key) ? key : editionIdByKey.get(key) ?? "",
+          // One row per chosen edition.
+          const choiceIds = Array.from(new Set(variant.edition_keys)).map(
+            (key) => editionIdByKey.get(key) ?? "",
           );
           if (choiceIds.some((id) => !id)) {
             throw new Error(`Variant ${index + 1} uses an edition that wasn't saved.`);
@@ -222,10 +211,11 @@ export async function createProductAction(
           variantImage instanceof File &&
           variantImage.size > 0
         ) {
+          // The photo shows for every variant of this color.
           const uploaded = await uploadAndAddProductImageService(
             created.id,
             variantImage,
-            createdVariant.id,
+            createdVariant.color,
           );
           if (!uploaded.success) {
             console.error(
@@ -366,7 +356,7 @@ export async function addProductImageAction(formData: FormData): Promise<void> {
 
     const productIdRaw = formData.get("product_id")?.toString();
     const imageFile = formData.get("image");
-    const variantIdRaw = formData.get("customised_product_id")?.toString();
+    const colorRaw = formData.get("color")?.toString();
 
     if (!productIdRaw) {
       throw new Error("Product ID is required");
@@ -378,14 +368,14 @@ export async function addProductImageAction(formData: FormData): Promise<void> {
 
     const parsed = addProductImageSchema.parse({
       product_id: productIdRaw,
-      customised_product_id: variantIdRaw?.trim() ? variantIdRaw.trim() : null,
+      color: colorRaw ?? null,
     });
     const productId = parsed.product_id;
 
     const result = await uploadAndAddProductImageService(
       productId,
       imageFile,
-      parsed.customised_product_id ?? null,
+      parsed.color ?? null,
     );
     if (!result.success) {
       throw new Error(
@@ -397,9 +387,45 @@ export async function addProductImageAction(formData: FormData): Promise<void> {
 
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${productId}`);
+    revalidatePath("/products", "layout");
   } catch (error) {
     console.error("Unexpected error in addProductImageAction:", error);
     throw error;
+  }
+}
+
+/** Choose which color a photo shows; empty makes it a general photo. */
+export async function setProductImageColorAction(
+  productId: string,
+  imageId: string,
+  color: string | null,
+): Promise<ProductMutationResult> {
+  try {
+    await requireAdmin();
+
+    const product = idSchema.safeParse(productId);
+    const image = idSchema.safeParse(imageId);
+    if (!product.success || !image.success) {
+      return { success: false, error: "Invalid photo" };
+    }
+    const parsed = addProductImageSchema.safeParse({
+      product_id: product.data,
+      color,
+    });
+    if (!parsed.success) {
+      return { success: false, error: firstZodMessage(parsed.error) };
+    }
+
+    await setProductImageColorService(product.data, image.data, parsed.data.color);
+    revalidatePath("/admin/products", "layout");
+    revalidatePath("/products", "layout");
+    return { success: true };
+  } catch (error) {
+    console.error("Unexpected error in setProductImageColorAction:", error);
+    return {
+      success: false,
+      error: actionErrorMessage(error, "Failed to update the photo"),
+    };
   }
 }
 
@@ -464,121 +490,49 @@ export async function deleteProductImageAction(
   }
 }
 
-export async function createProductVariantAction(
-  formData: FormData,
-): Promise<{ success: true } | { success: false; error: string }> {
+export type GenerateProductVariantsResult =
+  | { success: true; created: number; skipped: number }
+  | { success: false; error: string };
+
+/**
+ * Add variants in bulk: every edition x color x size x material combination
+ * (existing combinations are skipped). See generateProductVariantsService.
+ */
+export async function generateProductVariantsAction(input: {
+  product_id: string;
+  edition_ids: string[];
+  colors: string[];
+  sizes: string[];
+  materials: string[];
+  quantity_stock: number;
+  sku_prefix?: string | null;
+}): Promise<GenerateProductVariantsResult> {
   try {
     await requireAdmin();
 
-    const raw = {
-      product_id: formData.get("product_id")?.toString(),
-      color: formData.get("color")?.toString(),
-      size: formData.get("size")?.toString(),
-      material: formData.get("material")?.toString(),
-      quantity_stock: formData.get("quantity_stock")?.toString(),
-      sku_variant: formData.get("sku_variant")?.toString(),
-      price_override: formData.get("price_override")?.toString(),
-    };
-
-    const parsed = createProductVariantSchema.safeParse({
-      product_id: raw.product_id,
-      color: raw.color ? raw.color.trim() || null : null,
-      size: raw.size ? raw.size.trim() || null : null,
-      material: raw.material ? raw.material.trim() || null : null,
-      quantity_stock: raw.quantity_stock ? Number(raw.quantity_stock) : 0,
-      sku_variant: raw.sku_variant ? raw.sku_variant.trim() || null : null,
-      price_override: raw.price_override
-        ? Number(raw.price_override)
-        : null,
-    });
-
+    const parsed = generateProductVariantsSchema.safeParse(input);
     if (!parsed.success) {
-      const first =
-        parsed.error.issues[0]?.message ?? "Invalid variant data";
-      return { success: false, error: first };
+      return { success: false, error: firstZodMessage(parsed.error) };
     }
 
-    // One variant row per selected choice: an edition id, or "main" for the
-    // main product. Nothing selected means the main product.
-    const editionIds = formData
-      .getAll("edition_ids")
-      .map((value) => value.toString().trim())
-      .filter(Boolean);
-    const invalidEditionId = editionIds.find(
-      (id) => !isMainEditionKey(id) && !idSchema.safeParse(id).success,
-    );
-    if (invalidEditionId) {
-      return { success: false, error: "Invalid edition" };
-    }
-
-    // Several choices: each may have its own price override, sent as
-    // "price_override_for:<edition id | main>" (empty = the choice's price).
-    const priceOverrides: Record<string, number | null> = {};
-    for (const [key, value] of formData.entries()) {
-      if (!key.startsWith("price_override_for:")) continue;
-      const choiceId = key.slice("price_override_for:".length);
-      if (!editionIds.includes(choiceId)) continue;
-      const raw = value.toString().trim();
-      if (raw === "") {
-        priceOverrides[choiceId] = null;
-        continue;
-      }
-      const amount = Number(raw);
-      if (!Number.isFinite(amount) || amount < 0 || amount > 99999999.99) {
-        return { success: false, error: "Price override must be 0 or greater" };
-      }
-      priceOverrides[choiceId] = Math.round(amount * 100) / 100;
-    }
-
-    const createdRows = await createProductVariantForEditionsService(
-      parsed.data,
-      editionIds,
-      priceOverrides,
-    );
-    const created = createdRows[0];
-    if (!created) {
-      return { success: false, error: "Failed to create product variant" };
-    }
-
-    const imageFile = formData.get("image");
-    if (imageFile && imageFile instanceof File && imageFile.size > 0) {
-      // The image is linked to the first created row; the storefront gallery
-      // falls back to it for the same color in the other editions.
-      const uploaded = await uploadAndAddProductImageService(
-        created.product_id,
-        imageFile,
-        created.id,
-      );
-      if (!uploaded.success) {
-        revalidatePath("/admin/products", "layout");
-        revalidateStorefrontCatalog();
-        return {
-          success: false,
-          error: uploaded.error
-            ? `Variant created but image upload failed: ${uploaded.error}`
-            : "Variant created but image upload failed",
-        };
-      }
-    }
+    const { created, skipped } = await generateProductVariantsService(parsed.data);
 
     revalidatePath("/admin/products", "layout");
+    revalidatePath("/products", "layout");
     revalidateStorefrontCatalog();
-    return { success: true };
+    return { success: true, created: created.length, skipped };
   } catch (error) {
-    console.error("Unexpected error in createProductVariantAction:", error);
+    console.error("Unexpected error in generateProductVariantsAction:", error);
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to create product variant",
+      error: actionErrorMessage(error, "Failed to add variants"),
     };
   }
 }
 
 /**
- * Copy a variant into other choices of its product (main product and/or
- * editions). Each copy is a new variant row; see copyProductVariantToEditionsService.
+ * Copy a variant into other editions of its product. Each copy is a new
+ * variant row; see copyProductVariantToEditionsService.
  */
 export async function copyProductVariantToEditionsAction(
   variantId: string,
@@ -594,7 +548,7 @@ export async function copyProductVariantToEditionsAction(
     const ids = (Array.isArray(targetIds) ? targetIds : [])
       .map((id) => String(id).trim())
       .filter(Boolean);
-    if (ids.some((id) => !isMainEditionKey(id) && !idSchema.safeParse(id).success)) {
+    if (ids.some((id) => !idSchema.safeParse(id).success)) {
       return { success: false, error: "Invalid edition" };
     }
 
@@ -670,8 +624,7 @@ export async function updateProductVariantAction(
     }
 
     if (hasEditionId) {
-      const editionValue = formString(formData, "edition_id");
-      updateData.edition_id = isMainEditionKey(editionValue) ? null : editionValue;
+      updateData.edition_id = formString(formData, "edition_id");
     }
 
     const parsed = updateProductVariantSchema.safeParse(updateData);
@@ -688,10 +641,11 @@ export async function updateProductVariantAction(
 
     const imageFile = formData.get("image");
     if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+      // The photo shows for every variant of this color.
       const uploaded = await uploadAndAddProductImageService(
         updated.product_id,
         imageFile,
-        updated.id,
+        updated.color,
       );
       if (!uploaded.success) {
         revalidatePath("/admin/products", "layout");

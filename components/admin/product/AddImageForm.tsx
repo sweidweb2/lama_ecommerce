@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { addProductImageAction } from "@/actions/product"
+import { PhotoColorSelect } from "@/components/admin/product/PhotoColorSelect"
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
   MAX_SERVER_ACTION_UPLOAD_LABEL,
@@ -16,13 +17,16 @@ import {
 
 interface AddImageFormProps {
   productId: string
+  /** Colors of the product's variants; a photo can be shown for one of them. */
+  colors?: string[]
 }
 
-export function AddImageForm({ productId }: AddImageFormProps) {
+export function AddImageForm({ productId, colors = [] }: AddImageFormProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [color, setColor] = useState<string | null>(null)
   const [preview, setPreviewState] = useState<string | null>(null)
   const previewRef = useRef<string | null>(null)
 
@@ -65,14 +69,16 @@ export function AddImageForm({ productId }: AddImageFormProps) {
       const formData = new FormData()
       formData.set("product_id", productId)
       formData.set("image", selectedFile)
+      if (color) formData.set("color", color)
 
       await addProductImageAction(formData)
       
       // Reset form
       setSelectedFile(null)
       setPreview(null)
+      setColor(null)
       setOpen(false)
-      toast.success("Product image uploaded")
+      toast.success("Photo uploaded")
       
       // Refresh the page to show the new image
       router.refresh()
@@ -89,6 +95,7 @@ export function AddImageForm({ productId }: AddImageFormProps) {
   const handleCancel = () => {
     setSelectedFile(null)
     setPreview(null)
+    setColor(null)
     setOpen(false)
   }
 
@@ -100,13 +107,13 @@ export function AddImageForm({ productId }: AddImageFormProps) {
         className="w-full"
       >
         <Plus className="h-4 w-4 mr-2" />
-        Add Image
+        Add photo
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Product Image</DialogTitle>
+            <DialogTitle>Add photo</DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
@@ -125,6 +132,23 @@ export function AddImageForm({ productId }: AddImageFormProps) {
                 {MAX_SERVER_ACTION_UPLOAD_LABEL}.
               </p>
             </div>
+
+            {colors.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="image-color">Shown for</Label>
+                <PhotoColorSelect
+                  id="image-color"
+                  colors={colors}
+                  value={color}
+                  onChange={setColor}
+                  disabled={isUploading}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Pick a color to show this photo when a customer chooses it, in every
+                  edition and size.
+                </p>
+              </div>
+            )}
 
             {preview && (
               <div className="space-y-2">
@@ -153,7 +177,7 @@ export function AddImageForm({ productId }: AddImageFormProps) {
                 loading={isUploading}
                 disabled={!selectedFile}
               >
-                Upload Image
+                Upload photo
               </Button>
             </DialogFooter>
           </form>

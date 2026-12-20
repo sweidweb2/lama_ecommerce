@@ -52,11 +52,6 @@ interface EditProductDialogProps {
   showText?: boolean;
   brands: Brand[];
   categories: Category[];
-  /**
-   * Name of the main product choice, set only when the product has editions:
-   * the price is then the price of that choice.
-   */
-  mainEditionName?: string;
 }
 
 const NONE_VALUE = "__none__";
@@ -66,7 +61,6 @@ export function EditProductDialog({
   showText = false,
   brands = [],
   categories = [],
-  mainEditionName,
 }: EditProductDialogProps) {
   const router = useRouter();
 
@@ -293,7 +287,7 @@ export function EditProductDialog({
 
             <div className="space-y-2">
               <Label htmlFor={`product-price-${product.id}`}>
-                {mainEditionName ? `Price (${mainEditionName})` : "Price"}{" "}
+                Price{" "}
                 <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -307,12 +301,9 @@ export function EditProductDialog({
                 placeholder="0.00"
                 required
               />
-              {mainEditionName && (
-                <p className="text-xs text-muted-foreground">
-                  Price of the {mainEditionName} choice. Editions without their own
-                  price use it too.
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                Default price. Editions and variants without their own price use it.
+              </p>
             </div>
           </div>
 

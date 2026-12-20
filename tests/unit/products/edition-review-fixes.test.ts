@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { editionSkuCodes, skuForEdition } from "@/lib/products/edition-sku";
-import { buildStorefrontChoices, MAIN_EDITION_KEY } from "@/lib/products/main-edition";
+import { buildStorefrontChoices } from "@/lib/products/editions";
 import { suggestSkuForMove } from "@/lib/products/variant-move";
 import {
   displayColorName,
@@ -54,73 +54,59 @@ describe("edition SKU codes are unique per product", () => {
 });
 
 describe("storefront choices", () => {
-  const product = {
-    id: "p1",
-    price: 100,
-    main_edition_label: "Original",
-    created_at: "2026-12-17T00:00:00.000Z",
-    updated_at: "2026-12-17T00:00:00.000Z",
-  };
   const edition = (id: string, name: string, extra: { is_hidden?: boolean } = {}) => ({
     id,
     product_id: "p1",
     name,
-    description: null,
     price: 60,
     sort_order: 0,
-    created_at: product.created_at,
-    updated_at: product.updated_at,
     ...extra,
   });
 
   it("shows editions with no variants (with their price, not buyable)", () => {
     const result = buildStorefrontChoices(
-      product,
-      [edition("e2", "Copy A"), edition("e3", "Copy B")],
-      [
-        { id: "v1", edition_id: null },
-        { id: "v2", edition_id: "e2" },
-      ],
+      [edition("e1", "Original"), edition("e2", "Copy A")],
+      [{ id: "v1", edition_id: "e1" }],
     );
-    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e2", "e3"]);
-    expect(result.variants.some((v) => v.edition_id === "e3")).toBe(false);
+    expect(result.choices.map((c) => c.id)).toEqual(["e1", "e2"]);
+    expect(result.variants.some((v) => v.edition_id === "e2")).toBe(false);
   });
 
   it("shows editions even when no variant exists at all", () => {
-    const result = buildStorefrontChoices(
-      product,
-      [edition("e2", "Copy A"), edition("e3", "Copy B")],
-      [],
-    );
-    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e2", "e3"]);
+    const result = buildStorefrontChoices([edition("e1", "Original"), edition("e2", "Copy A")], []);
+    expect(result.choices.map((c) => c.id)).toEqual(["e1", "e2"]);
     expect(result.variants).toEqual([]);
+  });
+
+  it("has no extra main-product choice: editions are the only choices", () => {
+    const result = buildStorefrontChoices(
+      [edition("e1", "Original"), edition("e2", "Copy A")],
+      [
+        { id: "v1", edition_id: "e1" },
+        { id: "v2", edition_id: "e2" },
+      ],
+    );
+    expect(result.choices.map((c) => c.name)).toEqual(["Original", "Copy A"]);
+    expect(result.variants.map((v) => v.edition_id)).toEqual(["e1", "e2"]);
   });
 
   it("leaves out hidden editions and their variants", () => {
     const result = buildStorefrontChoices(
-      product,
-      [edition("e2", "Copy A", { is_hidden: true }), edition("e3", "Copy B")],
+      [edition("e1", "Original"), edition("e2", "Copy A", { is_hidden: true })],
       [
-        { id: "v1", edition_id: null },
+        { id: "v1", edition_id: "e1" },
         { id: "v2", edition_id: "e2" },
-        { id: "v3", edition_id: "e3" },
       ],
     );
-    expect(result.choices.map((c) => c.id)).toEqual([MAIN_EDITION_KEY, "e3"]);
-    expect(result.variants.map((v) => v.id)).toEqual(["v1", "v3"]);
+    expect(result.choices.map((c) => c.id)).toEqual(["e1"]);
+    expect(result.variants.map((v) => v.id)).toEqual(["v1"]);
   });
 
-  it("shows no picker when every edition is hidden", () => {
-    const result = buildStorefrontChoices(
-      product,
-      [edition("e2", "Copy A", { is_hidden: true })],
-      [
-        { id: "v1", edition_id: null },
-        { id: "v2", edition_id: "e2" },
-      ],
-    );
+  it("leaves products without editions unchanged", () => {
+    const variants = [{ id: "v1", edition_id: null }];
+    const result = buildStorefrontChoices([], variants);
     expect(result.choices).toEqual([]);
-    expect(result.variants).toEqual([{ id: "v1", edition_id: null }]);
+    expect(result.variants).toBe(variants);
   });
 });
 
@@ -130,12 +116,9 @@ describe("SKU suggestion when a variant moves", () => {
     { id: "e3", name: "Copy B" },
   ];
 
-  it("drops the edition suffix when moving to the main product", () => {
-    expect(suggestSkuForMove("TS-RED-COPY-A", "e2", MAIN_EDITION_KEY, editions)).toBe("TS-RED");
-  });
-
-  it("adds the suffix when moving from the main product", () => {
-    expect(suggestSkuForMove("TS-RED", MAIN_EDITION_KEY, "e2", editions)).toBe("TS-RED-COPY-A");
+  it("adds the suffix when the SKU has none yet", () => {
+    expect(suggestSkuForMove("TS-RED", null, "e2", editions)).toBe("TS-RED-COPY-A");
+    expect(suggestSkuForMove("TS-RED", "e3", "e2", editions)).toBe("TS-RED-COPY-A");
   });
 
   it("swaps the suffix between editions", () => {
@@ -145,7 +128,7 @@ describe("SKU suggestion when a variant moves", () => {
   it("suggests nothing without a SKU or without a move", () => {
     expect(suggestSkuForMove("", "e2", "e3", editions)).toBeNull();
     expect(suggestSkuForMove("TS-RED-COPY-A", "e2", "e2", editions)).toBeNull();
-    expect(suggestSkuForMove("CUSTOM", "e2", MAIN_EDITION_KEY, editions)).toBeNull();
+    expect(suggestSkuForMove("TS-RED", null, "unknown", editions)).toBeNull();
   });
 });
 

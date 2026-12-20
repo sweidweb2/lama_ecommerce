@@ -26,16 +26,13 @@ import {
 } from "@/lib/constants/uploads"
 import { cn } from "@/lib/utils"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
-import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition"
 import { suggestSkuForMove } from "@/lib/products/variant-move"
 import type { ProductEdition } from "@/types/product"
 
 interface EditVariantDialogProps {
   variant: ProductVariant
   productPrice: number
-  /** Name of the main product choice (shown when the product has editions). */
-  mainLabel?: string
-  /** Product editions; the variant belongs to one of them or to the main product. */
+  /** Product editions; when present the variant belongs to one of them. */
   editions?: ProductEdition[]
 }
 
@@ -47,23 +44,18 @@ const ALPHABETIC_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
 export function EditVariantDialog({
   variant,
   productPrice,
-  mainLabel,
   editions = [],
 }: EditVariantDialogProps) {
   const router = useRouter()
   const hasEditions = editions.length > 0
-  // Choices: the main product (no edition, product price) then each edition.
-  const choices = [
-    { id: MAIN_EDITION_KEY, name: mainEditionLabel(mainLabel), price: productPrice },
-    ...editions.map((edition) => ({
-      id: edition.id,
-      name: edition.name,
-      price: resolveEditionPrice(edition.price, productPrice),
-    })),
-  ]
-  // MAIN_EDITION_KEY or an edition id.
-  const [editionId, setEditionId] = useState<string>(MAIN_EDITION_KEY)
-  // Extra choices to copy this variant into after saving (one new row each).
+  const choices = editions.map((edition) => ({
+    id: edition.id,
+    name: edition.name,
+    price: resolveEditionPrice(edition.price, productPrice),
+  }))
+  // Edition id ("" for a product without editions).
+  const [editionId, setEditionId] = useState<string>(variant.edition_id ?? "")
+  // Extra editions to copy this variant into after saving (one new row each).
   const [copyTargetIds, setCopyTargetIds] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -126,7 +118,7 @@ export function EditVariantDialog({
       setQuantityStock(variant.quantity_stock.toString())
       setSkuVariant(variant.sku_variant || "")
       setPriceOverride(variant.price_override?.toString() || "")
-      setEditionId(variant.edition_id ?? MAIN_EDITION_KEY)
+      setEditionId(variant.edition_id ?? "")
       setCopyTargetIds([])
       setErrors({})
       setFormError(null)
@@ -144,15 +136,13 @@ export function EditVariantDialog({
     const finalColor = customColorHex || colorHex || null
 
     if (hasEditions && !choices.some((choice) => choice.id === editionId)) {
-      setErrors({ edition_id: "Choose an option" })
+      setErrors({ edition_id: "Choose an edition" })
       return
     }
 
     const candidate: z.input<typeof updateProductVariantSchema> = {
       product_id: variant.product_id,
-      ...(hasEditions
-        ? { edition_id: editionId === MAIN_EDITION_KEY ? null : editionId }
-        : {}),
+      ...(hasEditions ? { edition_id: editionId } : {}),
       color: finalColor,
       size: finalSize,
       material: trimmedMaterial,
@@ -225,13 +215,13 @@ export function EditVariantDialog({
         router.refresh()
         if (!copied.success) {
           // The edit is saved; only the copies failed, so keep the dialog open.
-          const message = `Variant updated, but it couldn't be added to the other options: ${copied.error}`
+          const message = `Variant updated, but it couldn't be added to the other editions: ${copied.error}`
           setFormError(message)
           toast.error(message)
           return
         }
         toast.success(
-          `Variant updated and added to ${copied.count} more option${copied.count === 1 ? "" : "s"}`,
+          `Variant updated and added to ${copied.count} more edition${copied.count === 1 ? "" : "s"}`,
         )
         setOpen(false)
         return
@@ -260,10 +250,10 @@ export function EditVariantDialog({
   const fallbackPrice =
     choices.find((choice) => choice.id === editionId)?.price ?? productPrice
 
-  // Moving the variant to another choice changes its price and leaves its SKU
+  // Moving the variant to another edition changes its price and leaves its SKU
   // suffix behind, so the dialog spells it out and offers a matching SKU.
-  const originalEditionKey = variant.edition_id ?? MAIN_EDITION_KEY
-  const isMoving = hasEditions && editionId !== originalEditionKey
+  const originalEditionKey = variant.edition_id ?? ""
+  const isMoving = hasEditions && editionId !== "" && editionId !== originalEditionKey
   const moveSource = isMoving
     ? choices.find((choice) => choice.id === originalEditionKey)
     : undefined
@@ -271,7 +261,7 @@ export function EditVariantDialog({
     ? choices.find((choice) => choice.id === editionId)
     : undefined
   const suggestedSku = isMoving
-    ? suggestSkuForMove(skuVariant, originalEditionKey, editionId, editions)
+    ? suggestSkuForMove(skuVariant, originalEditionKey || null, editionId, editions)
     : null
 
   const handleSizeSelect = (selectedSize: string) => {
@@ -313,9 +303,9 @@ export function EditVariantDialog({
             {hasEditions && (
               <div className="space-y-2">
                 <Label>
-                  Sold as <span className="text-destructive">*</span>
+                  Edition <span className="text-destructive">*</span>
                 </Label>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sold as">
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Edition">
                   {choices.map((edition) => {
                     const isSelected = editionId === edition.id
                     return (
@@ -336,14 +326,7 @@ export function EditVariantDialog({
                             : "border-border hover:border-primary/50",
                         )}
                       >
-                        <span className="block font-medium">
-                          {edition.name}
-                          {edition.id === MAIN_EDITION_KEY && (
-                            <span className="ml-1 text-xs font-normal text-muted-foreground">
-                              (main)
-                            </span>
-                          )}
-                        </span>
+                        <span className="block font-medium">{edition.name}</span>
                         <span className="block text-xs text-muted-foreground">
                           {formatPrice(edition.price)}
                         </span>
@@ -365,9 +348,9 @@ export function EditVariantDialog({
                     <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
                       {priceOverride.trim() !== "" ? (
                         <li>
-                          It keeps its own price override ({formatPrice(Number(priceOverride))}),
+                          It keeps its special price ({formatPrice(Number(priceOverride))}),
                           not the {moveTarget.name} price ({formatPrice(moveTarget.price)}).
-                          Clear the Price Override below to use the {moveTarget.name} price.
+                          Clear the special price below to use the {moveTarget.name} price.
                         </li>
                       ) : (
                         <li>
@@ -377,7 +360,7 @@ export function EditVariantDialog({
                       )}
                       <li>
                         Shoppers who already have it in their cart will see and pay the new
-                        price and choice name. Past orders don&apos;t change.
+                        price and edition name. Past orders don&apos;t change.
                       </li>
                       {skuVariant.trim() !== "" && (
                         <li>
@@ -399,8 +382,8 @@ export function EditVariantDialog({
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground" data-testid="variant-single-edition-note">
-                  A variant belongs to one option. Picking another option above moves it. To sell
-                  the same variant in more options, tick them below and a copy is added to each.
+                  A variant belongs to one edition. Picking another edition above moves it. To sell
+                  the same variant in more editions, tick them below and a copy is added to each.
                 </p>
               </div>
             )}
@@ -433,14 +416,7 @@ export function EditVariantDialog({
                               : "border-border hover:border-primary/50",
                           )}
                         >
-                          <span className="block font-medium">
-                            {choice.name}
-                            {choice.id === MAIN_EDITION_KEY && (
-                              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                                (main)
-                              </span>
-                            )}
-                          </span>
+                          <span className="block font-medium">{choice.name}</span>
                           <span className="block text-xs text-muted-foreground">
                             {formatPrice(choice.price)}
                           </span>
@@ -449,8 +425,8 @@ export function EditVariantDialog({
                     })}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Each copy gets this variant&apos;s color, size, material and stock, the price
-                  of its option, and a matching SKU when one can be made (otherwise no SKU).
+                  Each copy gets this variant&apos;s color, size, material, stock and special
+                  price (if any), and a matching SKU when one can be made (otherwise no SKU).
                 </p>
               </div>
             )}
@@ -671,7 +647,7 @@ export function EditVariantDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="price-override">Price Override</Label>
+              <Label htmlFor="price-override">Special price (optional)</Label>
               <Input
                 id="price-override"
                 type="number"
@@ -683,8 +659,8 @@ export function EditVariantDialog({
               />
               <p className="text-xs text-muted-foreground">
                 {hasEditions
-                  ? `Leave empty to use the price of the choice (${formatPrice(fallbackPrice)})`
-                  : `Leave empty to use base product price (${formatPrice(productPrice)})`}
+                  ? `Only for this one variant. Leave empty to use the edition price (${formatPrice(fallbackPrice)}).`
+                  : `Only for this one variant. Leave empty to use the product price (${formatPrice(productPrice)}).`}
               </p>
               {errors.price_override && (
                 <p className="text-xs text-destructive">{errors.price_override}</p>
@@ -692,7 +668,7 @@ export function EditVariantDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="edit-variant-image">Add variant image</Label>
+              <Label htmlFor="edit-variant-image">Add a photo of this color</Label>
               <Input
                 id="edit-variant-image"
                 type="file"
@@ -716,8 +692,8 @@ export function EditVariantDialog({
                 }}
               />
               <p className="text-xs text-muted-foreground">
-                Optional. Adds a new gallery image assigned to this variant. Max{" "}
-                {MAX_SERVER_ACTION_UPLOAD_LABEL}.
+                Optional. Added to the gallery and shown for every variant of this
+                color, in all editions and sizes. Max {MAX_SERVER_ACTION_UPLOAD_LABEL}.
               </p>
               {imagePreviewUrl && (
                 <div className="relative h-20 w-20 overflow-hidden rounded-md border bg-muted">

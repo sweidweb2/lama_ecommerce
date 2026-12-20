@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,54 +10,39 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ConfirmDialog } from "@/components/common/ConfirmDialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   createProductEditionAction,
   deleteProductEditionAction,
+  reorderProductEditionsAction,
   setProductEditionHiddenAction,
-  updateMainEditionLabelAction,
   updateProductEditionAction,
 } from "@/actions/product_edition"
 import {
-  EDITION_DESCRIPTION_MAX,
   EDITION_NAME_MAX,
+  FREE_EDITION_CONFIRM_MESSAGE,
 } from "@/lib/validators/product_edition/base"
 import { resolveEditionPrice } from "@/lib/pricing/variant-price"
-import {
-  DEFAULT_MAIN_EDITION_LABEL,
-  mainEditionLabel,
-} from "@/lib/products/main-edition"
 import { formatPrice } from "@/lib/utils"
 import type { ProductEdition } from "@/types/product"
 
 interface ProductEditionsManagerProps {
   productId: string
   productPrice: number
-  /** Name of the main product choice (null = "Standard"). */
-  mainLabel: string | null
   editions: ProductEdition[]
   /** Number of variants per edition id (blocks delete, shown as a badge). */
   variantCountByEdition: Record<string, number>
-  /** Variants of the main product (no edition). */
-  variantsWithoutEdition: number
+  /** All variants of the product (moved into the first edition when it is added). */
+  totalVariants: number
 }
 
 interface EditionFormState {
   name: string
-  description: string
   price: string
-  sortOrder: string
   /** Confirms a price of 0 (the edition is sold for free). */
   allowFree: boolean
 }
 
-const EMPTY_FORM: EditionFormState = {
-  name: "",
-  description: "",
-  price: "",
-  sortOrder: "",
-  allowFree: false,
-}
+const EMPTY_FORM: EditionFormState = { name: "", price: "", allowFree: false }
 
 /** The price field holds exactly 0 (empty means the product price). */
 function isFreePrice(price: string): boolean {
@@ -65,29 +50,17 @@ function isFreePrice(price: string): boolean {
   return trimmed !== "" && Number(trimmed) === 0
 }
 
-function toFormState(edition: ProductEdition): EditionFormState {
-  return {
-    name: edition.name,
-    description: edition.description ?? "",
-    price: edition.price === null ? "" : edition.price.toString(),
-    sortOrder: edition.sort_order.toString(),
-    allowFree: edition.price === 0,
-  }
-}
-
 /**
- * Admin card to manage a product's editions (e.g. "Original" / "Copy A").
- * The main product is the first choice, at the product price, with the
- * variants that have no edition. Each edition is an extra choice with its own
- * name, description and optional price.
+ * Admin card for a product's editions (e.g. "Original" / "Copy A"). An
+ * edition is a name and an optional price; customers choose it like a color
+ * or a size. Every variant of a product with editions belongs to one.
  */
 export function ProductEditionsManager({
   productId,
   productPrice,
-  mainLabel,
   editions,
   variantCountByEdition,
-  variantsWithoutEdition,
+  totalVariants,
 }: ProductEditionsManagerProps) {
   const router = useRouter()
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -97,60 +70,24 @@ export function ProductEditionsManager({
   const [isSaving, setIsSaving] = useState(false)
   const [deleting, setDeleting] = useState<ProductEdition | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  const [mainDialogOpen, setMainDialogOpen] = useState(false)
-  const [mainForm, setMainForm] = useState("")
-  const [mainError, setMainError] = useState<string | null>(null)
-  const [isSavingMain, setIsSavingMain] = useState(false)
-
-  const mainName = mainEditionLabel(mainLabel)
-
-  const openMainEdit = () => {
-    setMainForm(mainLabel ?? "")
-    setMainError(null)
-    setMainDialogOpen(true)
-  }
-
-  const handleSaveMain = async (event: React.FormEvent) => {
-    event.preventDefault()
-    setMainError(null)
-
-    const formData = new FormData()
-    formData.set("product_id", productId)
-    formData.set("label", mainForm.trim())
-
-    setIsSavingMain(true)
-    try {
-      const result = await updateMainEditionLabelAction(formData)
-      if (!result.success) {
-        setMainError(result.error)
-        toast.error(result.error)
-        return
-      }
-      toast.success("Name saved")
-      setMainDialogOpen(false)
-      router.refresh()
-    } catch (error) {
-      console.error("Error saving main product name:", error)
-      const message = "Failed to save the name. Please try again."
-      setMainError(message)
-      toast.error(message)
-    } finally {
-      setIsSavingMain(false)
-    }
-  }
+  const isFirstEdition = editions.length === 0
 
   const openCreate = () => {
     setEditing(null)
-    setForm({ ...EMPTY_FORM, sortOrder: editions.length.toString() })
+    setForm(EMPTY_FORM)
     setFormError(null)
     setDialogOpen(true)
   }
 
   const openEdit = (edition: ProductEdition) => {
     setEditing(edition)
-    setForm(toFormState(edition))
+    setForm({
+      name: edition.name,
+      price: edition.price === null ? "" : edition.price.toString(),
+      allowFree: edition.price === 0,
+    })
     setFormError(null)
     setDialogOpen(true)
   }
@@ -170,18 +107,14 @@ export function ProductEditionsManager({
       return
     }
     if (isFreePrice(priceRaw) && !form.allowFree) {
-      setFormError(
-        "A price of 0 sells this edition for free. Tick the box to confirm, or leave the price empty to use the product price.",
-      )
+      setFormError(FREE_EDITION_CONFIRM_MESSAGE)
       return
     }
 
     const formData = new FormData()
     formData.set("product_id", productId)
     formData.set("name", name)
-    formData.set("description", form.description.trim())
     formData.set("price", priceRaw)
-    formData.set("sort_order", form.sortOrder.trim())
     if (isFreePrice(priceRaw) && form.allowFree) formData.set("allow_free", "true")
     if (editing) formData.set("edition_id", editing.id)
 
@@ -197,7 +130,13 @@ export function ProductEditionsManager({
         return
       }
 
-      toast.success(editing ? "Edition updated" : "Edition added")
+      toast.success(
+        editing
+          ? "Edition updated"
+          : isFirstEdition && totalVariants > 0
+            ? `Edition added. Your ${totalVariants} existing variant${totalVariants === 1 ? " is" : "s are"} now in "${name}".`
+            : "Edition added",
+      )
       setDialogOpen(false)
       router.refresh()
     } catch (error) {
@@ -211,9 +150,9 @@ export function ProductEditionsManager({
   }
 
   const handleToggleHidden = async (edition: ProductEdition) => {
-    if (togglingId) return
+    if (busyId) return
     const hide = !edition.is_hidden
-    setTogglingId(edition.id)
+    setBusyId(edition.id)
     try {
       const formData = new FormData()
       formData.set("edition_id", edition.id)
@@ -233,7 +172,30 @@ export function ProductEditionsManager({
       console.error("Error changing edition visibility:", error)
       toast.error("Failed to update edition. Please try again.")
     } finally {
-      setTogglingId(null)
+      setBusyId(null)
+    }
+  }
+
+  const handleMove = async (index: number, direction: -1 | 1) => {
+    if (busyId) return
+    const target = index + direction
+    if (target < 0 || target >= editions.length) return
+    const ids = editions.map((edition) => edition.id)
+    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+
+    setBusyId(editions[index].id)
+    try {
+      const result = await reorderProductEditionsAction(productId, ids)
+      if (!result.success) {
+        toast.error(result.error)
+        return
+      }
+      router.refresh()
+    } catch (error) {
+      console.error("Error reordering editions:", error)
+      toast.error("Failed to reorder editions. Please try again.")
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -264,48 +226,19 @@ export function ProductEditionsManager({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        The main product is always the first choice, at the product price, with the
-        variants that have no edition. Add editions (for example Copy A) to sell extra
-        versions beside it, each with its own description and price. Customers pick a
-        choice first, then the color and size available for it.
+        {editions.length === 0
+          ? "Optional. Add editions when you sell versions of this product with their own name and price (for example Original and Copy A). Customers pick the edition like a color or size."
+          : "Customers pick an edition like a color or size. Each edition has its own price; leave it empty to use the product price."}
       </p>
 
-      <ul className="divide-y rounded-md border">
-        <li className="flex items-start justify-between gap-3 bg-muted/30 p-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium truncate">{mainName}</span>
-              <span className="text-sm font-semibold text-primary">
-                {formatPrice(productPrice)}
-              </span>
-              <Badge variant="outline" className="text-[10px]">Main product</Badge>
-              <Badge variant="secondary" className="text-[10px]">
-                {variantsWithoutEdition} variant{variantsWithoutEdition === 1 ? "" : "s"}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {editions.length === 0
-                ? "Customers see this name only once the product has editions."
-                : "Its price is the product price (Basic information)."}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={openMainEdit}
-              aria-label="Rename the main product choice"
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-          </div>
-        </li>
-          {editions.map((edition) => {
+      {editions.length > 0 && (
+        <ul className="divide-y rounded-md border">
+          {editions.map((edition, index) => {
             const count = variantCountByEdition[edition.id] ?? 0
             return (
               <li
                 key={edition.id}
-                className={`flex items-start justify-between gap-3 p-3 ${edition.is_hidden ? "opacity-70" : ""}`}
+                className={`flex flex-wrap items-center justify-between gap-3 p-3 ${edition.is_hidden ? "opacity-70" : ""}`}
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -328,18 +261,37 @@ export function ProductEditionsManager({
                       Not shown in the store and can&apos;t be bought. Past orders keep it.
                     </p>
                   )}
-                  {edition.description && (
-                    <p className="text-xs text-muted-foreground line-clamp-2">
-                      {edition.description}
-                    </p>
-                  )}
                 </div>
                 <div className="flex shrink-0 gap-1">
+                  {editions.length > 1 && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleMove(index, -1)}
+                        disabled={busyId !== null || index === 0}
+                        aria-label={`Move ${edition.name} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleMove(index, 1)}
+                        disabled={busyId !== null || index === editions.length - 1}
+                        aria-label={`Move ${edition.name} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => handleToggleHidden(edition)}
-                    disabled={togglingId !== null}
+                    disabled={busyId !== null}
                     aria-label={
                       edition.is_hidden
                         ? `Show edition ${edition.name} in the store`
@@ -354,6 +306,7 @@ export function ProductEditionsManager({
                     size="icon"
                     onClick={() => openEdit(edition)}
                     aria-label={`Edit edition ${edition.name}`}
+                    title="Edit"
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -362,6 +315,7 @@ export function ProductEditionsManager({
                     size="icon"
                     onClick={() => setDeleting(edition)}
                     aria-label={`Delete edition ${edition.name}`}
+                    title="Delete"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -369,7 +323,8 @@ export function ProductEditionsManager({
               </li>
             )
           })}
-      </ul>
+        </ul>
+      )}
 
       <Button onClick={openCreate} variant="outline" className="w-full sm:w-auto">
         <Plus className="mr-2 h-4 w-4" />
@@ -377,13 +332,14 @@ export function ProductEditionsManager({
       </Button>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit edition" : "Add edition"}</DialogTitle>
             {!editing && (
               <DialogDescription>
-                The edition is added beside {mainName}. Existing variants stay with{" "}
-                {mainName}; add variants to the new edition from the Variants section.
+                {isFirstEdition && totalVariants > 0
+                  ? `This is the first edition: your ${totalVariants} existing variant${totalVariants === 1 ? "" : "s"} will be put in it. Name it after the version you sell today (for example Original).`
+                  : "Then add its variants (colors and sizes) in the Variants section."}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -402,51 +358,24 @@ export function ProductEditionsManager({
                 placeholder="e.g. Original, Copy A"
                 maxLength={EDITION_NAME_MAX}
                 required
+                autoFocus
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="edition-description">Description</Label>
-              <Textarea
-                id="edition-description"
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="What makes this edition different"
-                maxLength={EDITION_DESCRIPTION_MAX}
-                rows={3}
+              <Label htmlFor="edition-price">Price</Label>
+              <Input
+                id="edition-price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder={formatPrice(productPrice)}
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edition-price">Price</Label>
-                <Input
-                  id="edition-price"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  placeholder={formatPrice(productPrice)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Empty = product price ({formatPrice(productPrice)}). A variant price
-                  override still wins.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edition-order">Display order</Label>
-                <Input
-                  id="edition-order"
-                  type="number"
-                  step="1"
-                  min="0"
-                  value={form.sortOrder}
-                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-                  placeholder="0"
-                />
-                <p className="text-xs text-muted-foreground">Lower numbers show first.</p>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Leave empty to use the product price ({formatPrice(productPrice)}).
+              </p>
             </div>
 
             {isFreePrice(form.price) && (
@@ -484,44 +413,6 @@ export function ProductEditionsManager({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={mainDialogOpen} onOpenChange={setMainDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Rename main product choice</DialogTitle>
-            <DialogDescription>
-              The name customers see for the main product next to the editions, for
-              example Original. Leave empty to use {DEFAULT_MAIN_EDITION_LABEL}.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSaveMain} className="space-y-4">
-            {mainError && <p className="text-sm text-destructive">{mainError}</p>}
-            <div className="space-y-2">
-              <Label htmlFor="main-edition-label">Name</Label>
-              <Input
-                id="main-edition-label"
-                value={mainForm}
-                onChange={(e) => setMainForm(e.target.value)}
-                placeholder={DEFAULT_MAIN_EDITION_LABEL}
-                maxLength={EDITION_NAME_MAX}
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setMainDialogOpen(false)}
-                disabled={isSavingMain}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" loading={isSavingMain}>
-                Save name
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
@@ -529,7 +420,7 @@ export function ProductEditionsManager({
         title="Delete edition"
         description={
           deletingVariantCount > 0
-            ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s), so it can't be deleted. To stop selling it, hide it instead (the eye button): it leaves the store and past orders keep it. Or move or delete its variants first.`
+            ? `"${deleting?.name}" still has ${deletingVariantCount} variant(s), so it can't be deleted. To stop selling it, hide it instead (the eye button): it leaves the store and past orders keep it. Or delete its variants first.`
             : `Delete "${deleting?.name}"? Past orders keep the edition name.`
         }
         confirmLabel="Delete"

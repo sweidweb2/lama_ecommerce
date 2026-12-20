@@ -6,9 +6,10 @@ import {
   getProductImagesByProductId,
   hasPrimaryImage,
   setPrimaryProductImage,
+  updateProductImageColor,
   type CreateProductImageInput,
 } from "@/repositories/product_images.repository";
-import { getProductVariantById } from "@/repositories/product_variant.repository";
+import { canonicalizeColorForStorage } from "@/lib/constants/color-palette";
 import {
   extractStorageObjectPath,
   getPublicUrl,
@@ -17,28 +18,23 @@ import {
 } from "@/repositories/storage.repository";
 import { assertServerActionUploadSize } from "@/lib/constants/uploads";
 
+/** Stored color of a photo (same form as variant colors), or null for a general photo. */
+function imageColor(color: string | null | undefined): string | null {
+  const trimmed = color?.trim() ?? "";
+  return trimmed ? canonicalizeColorForStorage(trimmed) : null;
+}
+
 /**
  * Add a product image for a given product.
  * Automatically sets is_primary to true if no primary image exists, otherwise false.
- * Optional customised_product_id assigns the image to a variant of the same product.
+ * Optional color: the photo is shown for every variant of that color.
  */
 export async function addProductImageService(
   productId: string,
   urlImage: string,
-  customisedProductId?: string | null,
+  color?: string | null,
 ): Promise<boolean> {
   await requireAdmin();
-
-  const variantId: string | null = customisedProductId ?? null;
-  if (variantId) {
-    const variant = await getProductVariantById(variantId);
-    if (!variant) {
-      throw new Error("Variant not found");
-    }
-    if (variant.product_id !== productId) {
-      throw new Error("Variant does not belong to this product");
-    }
-  }
 
   try {
     const hasPrimary = await hasPrimaryImage(productId);
@@ -48,7 +44,7 @@ export async function addProductImageService(
       product_id: productId,
       url_image: urlImage,
       is_primary: isPrimary,
-      customised_product_id: variantId,
+      color: imageColor(color),
     };
 
     const created = await createProductImage(input);
@@ -66,24 +62,11 @@ export async function addProductImageService(
 export async function uploadAndAddProductImageService(
   productId: string,
   imageFile: File,
-  customisedProductId?: string | null,
+  color?: string | null,
 ): Promise<{ success: boolean; error?: string }> {
   await requireAdmin();
   try {
     assertServerActionUploadSize(imageFile, "Image");
-
-    if (customisedProductId) {
-      const variant = await getProductVariantById(customisedProductId);
-      if (!variant) {
-        return { success: false, error: "Variant not found" };
-      }
-      if (variant.product_id !== productId) {
-        return {
-          success: false,
-          error: "Variant does not belong to this product",
-        };
-      }
-    }
 
     const name = imageFile.name || "";
     const nameExt = name.includes(".")
@@ -127,7 +110,7 @@ export async function uploadAndAddProductImageService(
       product_id: productId,
       url_image: publicUrl,
       is_primary: !hasPrimary,
-      customised_product_id: customisedProductId ?? null,
+      color: imageColor(color),
     });
     if (!created) {
       await removeFiles("products", [filePath]);
@@ -145,6 +128,22 @@ export async function uploadAndAddProductImageService(
       error: error instanceof Error ? error.message : "Unexpected upload error",
     };
   }
+}
+
+/**
+ * Choose which color a photo shows (admin); null makes it a general photo.
+ */
+export async function setProductImageColorService(
+  productId: string,
+  imageId: string,
+  color: string | null,
+): Promise<void> {
+  await requireAdmin();
+  const image = await getProductImageById(imageId);
+  if (!image || image.product_id !== productId) {
+    throw new Error("Image not found.");
+  }
+  await updateProductImageColor(imageId, imageColor(color));
 }
 
 /**

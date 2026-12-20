@@ -88,12 +88,10 @@ describe("product edition validators", () => {
     const parsed = createProductEditionSchema.parse({
       product_id: productId,
       name: "  Original ",
-      description: "",
       price: null,
     });
     expect(parsed).toMatchObject({
       name: "Original",
-      description: null,
       price: null,
       sort_order: 0,
     });
@@ -119,78 +117,66 @@ describe("product edition validators", () => {
   it("partial update leaves missing keys undefined", () => {
     const parsed = updateProductEditionSchema.parse({ name: "Copy A" });
     expect(parsed.price).toBeUndefined();
-    expect(parsed.description).toBeUndefined();
+    expect(parsed.sort_order).toBeUndefined();
   });
 });
 
-describe("main product choice helpers", () => {
-  it("defaults the main name to Standard", async () => {
-    const { mainEditionLabel } = await import("@/lib/products/main-edition");
-    expect(mainEditionLabel(null)).toBe("Standard");
-    expect(mainEditionLabel("  ")).toBe("Standard");
-    expect(mainEditionLabel(" Original ")).toBe("Original");
+describe("variant combinations", () => {
+  it("builds every edition x color x size x material combination", async () => {
+    const { buildVariantCombinations } = await import("@/lib/products/variant-combinations");
+    const combos = buildVariantCombinations({
+      editionIds: ["e1", "e2"],
+      colors: ["#EF4444", "#3B82F6"],
+      sizes: ["S", "M"],
+      materials: ["Cotton"],
+    });
+    expect(combos).toHaveLength(8);
+    expect(combos[0]).toEqual({ edition_id: "e1", color: "#EF4444", size: "S", material: "Cotton" });
+    expect(combos[7]).toEqual({ edition_id: "e2", color: "#3B82F6", size: "M", material: "Cotton" });
   });
 
-  it("names a variant by edition, main name, or nothing", async () => {
-    const { variantChoiceName } = await import("@/lib/products/main-edition");
-    expect(variantChoiceName("Copy A", { editions: [{ id: "e" }] })).toBe("Copy A");
+  it("uses no edition for a product without editions", async () => {
+    const { buildVariantCombinations } = await import("@/lib/products/variant-combinations");
+    const combos = buildVariantCombinations({
+      editionIds: [null],
+      colors: ["#EF4444"],
+      sizes: ["M"],
+      materials: ["Cotton"],
+    });
+    expect(combos).toEqual([{ edition_id: null, color: "#EF4444", size: "M", material: "Cotton" }]);
+  });
+
+  it("keeps the first spelling of repeated values", async () => {
+    const { uniqueValues } = await import("@/lib/products/variant-combinations");
+    expect(uniqueValues([" M ", "m", "L", "", null, undefined, "l"])).toEqual(["M", "L"]);
+  });
+
+  it("matches a variant by edition, color, size and material", async () => {
+    const { variantComboKey } = await import("@/lib/products/variant-combinations");
+    const a = variantComboKey({ edition_id: "e1", color: "#EF4444", size: "M", material: "Cotton" });
+    expect(a).toBe(
+      variantComboKey({ edition_id: "e1", color: "#EF4444", size: "M", material: "Cotton" }),
+    );
+    expect(a).not.toBe(
+      variantComboKey({ edition_id: "e2", color: "#EF4444", size: "M", material: "Cotton" }),
+    );
+  });
+
+  it("builds a readable SKU from a prefix, or none without one", async () => {
+    const { generatedVariantSku } = await import("@/lib/products/variant-combinations");
     expect(
-      variantChoiceName(null, { main_edition_label: "Original", editions: [{ id: "e" }] }),
-    ).toBe("Original");
-    expect(variantChoiceName(null, { editions: [{ id: "e" }] })).toBe("Standard");
-    expect(variantChoiceName(null, { editions: [] })).toBeNull();
-    expect(variantChoiceName(null, null)).toBeNull();
-  });
-
-  const product = {
-    id: "p1",
-    price: 100,
-    main_edition_label: "Original",
-    created_at: "2026-12-17T00:00:00.000Z",
-    updated_at: "2026-12-17T00:00:00.000Z",
-  };
-  const copyA = {
-    id: "e2",
-    product_id: "p1",
-    name: "Copy A",
-    description: null,
-    price: 60,
-    sort_order: 0,
-    created_at: product.created_at,
-    updated_at: product.updated_at,
-  };
-
-  it("puts the main product first and tags its variants", async () => {
-    const { buildStorefrontChoices, MAIN_EDITION_KEY } = await import(
-      "@/lib/products/main-edition"
-    );
-    const result = buildStorefrontChoices(product, [copyA], [
-      { id: "v1", edition_id: null },
-      { id: "v2", edition_id: "e2" },
-    ]);
-    expect(result.choices.map((c) => [c.id, c.name, c.price])).toEqual([
-      [MAIN_EDITION_KEY, "Original", 100],
-      ["e2", "Copy A", 60],
-    ]);
-    expect(result.variants.map((v) => v.edition_id)).toEqual([MAIN_EDITION_KEY, "e2"]);
-  });
-
-  it("keeps the main product first even when it has no variants", async () => {
-    const { buildStorefrontChoices, MAIN_EDITION_KEY } = await import(
-      "@/lib/products/main-edition"
-    );
-    const result = buildStorefrontChoices(product, [copyA], [{ id: "v2", edition_id: "e2" }]);
-    expect(result.choices.map((c) => [c.id, c.price])).toEqual([
-      [MAIN_EDITION_KEY, 100],
-      ["e2", 60],
-    ]);
-  });
-
-  it("leaves products without editions unchanged", async () => {
-    const { buildStorefrontChoices } = await import("@/lib/products/main-edition");
-    const variants = [{ id: "v1", edition_id: null }];
-    const result = buildStorefrontChoices(product, [], variants);
-    expect(result.choices).toEqual([]);
-    expect(result.variants).toBe(variants);
+      generatedVariantSku("TS", {
+        editionCode: "COPY-A",
+        color: "#EF4444",
+        size: "M",
+        material: "Cotton",
+      }),
+    ).toBe("TS-COPY-A-RED-M-COTTON");
+    expect(
+      generatedVariantSku("TS", { color: "#EF4444", size: "M", material: "Cotton" }),
+    ).toBe("TS-RED-M-COTTON");
+    expect(
+      generatedVariantSku("  ", { color: "#EF4444", size: "M", material: "Cotton" }),
+    ).toBeNull();
   });
 });

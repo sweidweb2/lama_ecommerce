@@ -2,11 +2,14 @@ import { z } from 'zod';
 
 export const addProductImageSchema = z.object({
   product_id: z.string().uuid('Product ID must be a valid UUID'),
-  customised_product_id: z
+  /** Color the photo shows (empty = a general product photo). */
+  color: z
     .string()
-    .uuid('Variant ID must be a valid UUID')
+    .trim()
+    .max(30, 'Color must be at most 30 characters')
     .nullable()
-    .optional(),
+    .optional()
+    .transform((value) => (value ? value : null)),
 });
 
 export type AddProductImageInput = z.infer<typeof addProductImageSchema>;

@@ -6,7 +6,6 @@ const createProductService = vi.fn();
 const createProductVariantService = vi.fn();
 const createProductVariantForEditionsService = vi.fn();
 const createProductEditionService = vi.fn();
-const updateMainEditionLabelService = vi.fn();
 const uploadAndAddProductImageService = vi.fn();
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
@@ -26,23 +25,25 @@ vi.mock("@/services/product_image.service", () => ({
     uploadAndAddProductImageService(...args),
   deleteProductImageService: vi.fn(),
   setPrimaryProductImageService: vi.fn(),
+  changePrimaryProductImageService: vi.fn(),
+  setProductImageColorService: vi.fn(),
 }));
 vi.mock("@/services/product_variant.service", () => ({
   createProductVariantService: (...args: unknown[]) => createProductVariantService(...args),
   createProductVariantForEditionsService: (...args: unknown[]) =>
     createProductVariantForEditionsService(...args),
   copyProductVariantToEditionsService: vi.fn(),
+  generateProductVariantsService: vi.fn(),
   updateProductVariantService: vi.fn(),
   deleteProductVariantService: vi.fn(),
 }));
 vi.mock("@/services/product_edition.service", () => ({
   createProductEditionService: (...args: unknown[]) => createProductEditionService(...args),
-  updateMainEditionLabelService: (...args: unknown[]) => updateMainEditionLabelService(...args),
 }));
 
 const productId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 
-function buildForm(extra: { editions?: unknown[]; mainLabel?: string; variants: unknown[] }) {
+function buildForm(extra: { editions?: unknown[]; variants: unknown[] }) {
   const fd = new FormData();
   fd.set("name", "Bag");
   fd.set("slug", "bag");
@@ -50,7 +51,6 @@ function buildForm(extra: { editions?: unknown[]; mainLabel?: string; variants: 
   fd.set("is_active", "true");
   fd.set("variants", JSON.stringify(extra.variants));
   if (extra.editions) fd.set("editions", JSON.stringify(extra.editions));
-  if (extra.mainLabel) fd.set("main_edition_label", extra.mainLabel);
   return fd;
 }
 
@@ -79,31 +79,26 @@ describe("createProductAction with editions", () => {
     );
   });
 
-  it("creates editions in order, then one variant per chosen option", async () => {
+  it("creates editions in order, then one variant per chosen edition", async () => {
     const { createProductAction } = await import("@/actions/product");
     const result = await createProductAction(
       buildForm({
-        mainLabel: "Original",
         editions: [
+          { key: "ed-o", name: "Original", price: null },
           { key: "ed-a", name: "Copy A", price: 60 },
-          { key: "ed-b", name: "Copy B", price: null },
         ],
-        variants: [{ ...variant, edition_keys: ["main", "ed-b"] }],
+        variants: [{ ...variant, edition_keys: ["ed-o", "ed-a"] }],
       }),
     );
 
     expect(result).toMatchObject({ success: true, variantsCreated: 2 });
-    expect(updateMainEditionLabelService).toHaveBeenCalledWith({
-      product_id: productId,
-      label: "Original",
-    });
     expect(createProductEditionService.mock.calls.map((c) => c[0])).toEqual([
-      expect.objectContaining({ product_id: productId, name: "Copy A", price: 60, sort_order: 0 }),
-      expect.objectContaining({ product_id: productId, name: "Copy B", price: null, sort_order: 1 }),
+      expect.objectContaining({ product_id: productId, name: "Original", price: null, sort_order: 0 }),
+      expect.objectContaining({ product_id: productId, name: "Copy A", price: 60, sort_order: 1 }),
     ]);
     expect(createProductVariantForEditionsService).toHaveBeenCalledWith(
       expect.objectContaining({ product_id: productId, color: "#FF0000", sku_variant: "BAG-RED-M" }),
-      ["main", "e1eebc99-9c0b-4ef8-bb6d-6bb9bd380a02"],
+      ["e1eebc99-9c0b-4ef8-bb6d-6bb9bd380a01", "e1eebc99-9c0b-4ef8-bb6d-6bb9bd380a02"],
     );
     expect(createProductVariantService).not.toHaveBeenCalled();
   });
@@ -131,7 +126,7 @@ describe("createProductAction with editions", () => {
     expect(createProductVariantForEditionsService).not.toHaveBeenCalled();
   });
 
-  it("rejects a variant without an option before creating anything", async () => {
+  it("rejects a variant without an edition before creating anything", async () => {
     const { createProductAction } = await import("@/actions/product");
     const result = await createProductAction(
       buildForm({

@@ -13,7 +13,6 @@ const countVariantsForEdition = vi.fn();
 const deleteProductEdition = vi.fn();
 const createProductEdition = vi.fn();
 const getProductById = vi.fn();
-const updateMainEditionLabel = vi.fn();
 const updateProductEdition = vi.fn();
 const getTakenVariantSkus = vi.fn();
 
@@ -46,8 +45,6 @@ vi.mock("@/repositories/product_edition.repository", () => ({
   deleteProductEdition: (...args: unknown[]) => deleteProductEdition(...args),
   createProductEdition: (...args: unknown[]) => createProductEdition(...args),
   updateProductEdition: (...args: unknown[]) => updateProductEdition(...args),
-  updateMainEditionLabel: (...args: unknown[]) => updateMainEditionLabel(...args),
-  getMainEditionLabelsByProductIds: vi.fn(),
 }));
 
 vi.mock("@/repositories/product.repository", () => ({
@@ -113,51 +110,37 @@ describe("variants per edition", () => {
     expect(createProductVariants).not.toHaveBeenCalled();
   });
 
-  it("nothing selected on a product with editions creates a main-product variant", async () => {
+  it("a product with editions needs at least one edition", async () => {
     getProductEditionsByProductId.mockResolvedValue([original, copyA]);
     const { createProductVariantForEditionsService } = await import(
       "@/services/product_variant.service"
     );
-    const rows = await createProductVariantForEditionsService(input, []);
-    expect(rows).toHaveLength(1);
-    expect(createProductVariants.mock.calls[0][0][0]).toMatchObject({
-      edition_id: null,
-      sku_variant: "BAG-RED-M",
-    });
-  });
-
-  it("creates the main product and an edition together; main keeps the SKU as typed", async () => {
-    getProductEditionsByProductId.mockResolvedValue([copyA]);
-    const { createProductVariantForEditionsService } = await import(
-      "@/services/product_variant.service"
+    await expect(createProductVariantForEditionsService(input, [])).rejects.toThrow(
+      "Choose which edition(s)",
     );
-    const rows = await createProductVariantForEditionsService(input, ["main", copyA.id]);
-    expect(rows).toHaveLength(2);
-    expect(createProductVariants.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ edition_id: null, sku_variant: "BAG-RED-M" }),
-      expect.objectContaining({ edition_id: copyA.id, sku_variant: "BAG-RED-M-COPY-A" }),
-    ]);
+    expect(createProductVariants).not.toHaveBeenCalled();
   });
 
-  it("names the main product when it already has this combination", async () => {
+  it("refuses the old main-product key", async () => {
     getProductEditionsByProductId.mockResolvedValue([copyA]);
-    getProductVariantsByProductId.mockResolvedValue([
-      {
-        id: "existing",
-        product_id: productId,
-        edition_id: null,
-        color: "#FF0000",
-        size: "M",
-        material: "Leather",
-      },
-    ]);
     const { createProductVariantForEditionsService } = await import(
       "@/services/product_variant.service"
     );
     await expect(
       createProductVariantForEditionsService(input, ["main", copyA.id]),
-    ).rejects.toThrow("already exists for: the main product");
+    ).rejects.toThrow("does not belong to this product");
     expect(createProductVariants).not.toHaveBeenCalled();
+  });
+
+  it("a single edition keeps the SKU as typed", async () => {
+    getProductEditionsByProductId.mockResolvedValue([original, copyA]);
+    const { createProductVariantForEditionsService } = await import(
+      "@/services/product_variant.service"
+    );
+    await createProductVariantForEditionsService(input, [copyA.id]);
+    expect(createProductVariants.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ edition_id: copyA.id, sku_variant: "BAG-RED-M" }),
+    ]);
   });
 
   it("creates one row per edition with its own SKU suffix and stock", async () => {
@@ -217,8 +200,20 @@ describe("variants per edition", () => {
     expect(createProductVariants).not.toHaveBeenCalled();
   });
 
-  it("update moves a variant back to the main product while the product has editions", async () => {
+  it("update refuses to take a variant out of its edition while the product has editions", async () => {
     getProductEditionsByProductId.mockResolvedValue([original]);
+    getProductVariantById.mockResolvedValue({ id: "v1", product_id: productId });
+    const { updateProductVariantService } = await import(
+      "@/services/product_variant.service"
+    );
+    await expect(
+      updateProductVariantService("v1", { edition_id: null }),
+    ).rejects.toThrow("Choose which edition(s)");
+    expect(updateProductVariant).not.toHaveBeenCalled();
+  });
+
+  it("update allows no edition on a product without editions", async () => {
+    getProductEditionsByProductId.mockResolvedValue([]);
     getProductVariantById.mockResolvedValue({ id: "v1", product_id: productId });
     updateProductVariant.mockResolvedValue({ id: "v1", edition_id: null });
     const { updateProductVariantService } = await import(
@@ -227,10 +222,6 @@ describe("variants per edition", () => {
     await expect(
       updateProductVariantService("v1", { edition_id: null }),
     ).resolves.toMatchObject({ edition_id: null });
-    expect(updateProductVariant).toHaveBeenCalledWith(
-      "v1",
-      expect.objectContaining({ edition_id: null }),
-    );
   });
 
   it("update refuses an edition of another product", async () => {
@@ -273,7 +264,6 @@ describe("product_edition.service", () => {
       createProductEditionService({
         product_id: productId,
         name: "Original",
-        description: null,
         price: null,
         sort_order: 0,
       }),
@@ -306,62 +296,84 @@ describe("product_edition.service", () => {
   });
 });
 
-describe("main product choice name", () => {
+describe("edition order", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdmin.mockResolvedValue(adminProfile);
-    getProductById.mockResolvedValue({ id: productId, main_edition_label: null });
+    getProductById.mockResolvedValue({ id: productId });
+    createProductEdition.mockImplementation(async (row: object) => ({ id: "new", ...row }));
+  });
+
+  it("adds a new edition last", async () => {
+    getProductEditionsByProductId.mockResolvedValue([original, { ...copyA, sort_order: 1 }]);
+    const { createProductEditionService } = await import("@/services/product_edition.service");
+    await createProductEditionService({
+      product_id: productId,
+      name: "Copy B",
+      price: null,
+      sort_order: 0,
+    });
+    expect(createProductEdition).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Copy B", sort_order: 2 }),
+    );
+  });
+
+  it("the first edition of a product is first", async () => {
+    getProductEditionsByProductId.mockResolvedValue([]);
+    const { createProductEditionService } = await import("@/services/product_edition.service");
+    await createProductEditionService({
+      product_id: productId,
+      name: "Original",
+      price: null,
+      sort_order: 0,
+    });
+    expect(createProductEdition).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Original", sort_order: 0 }),
+    );
+  });
+
+  it("an edition may be named Standard or Original", async () => {
     getProductEditionsByProductId.mockResolvedValue([copyA]);
-  });
-
-  it("saves a name for the main product", async () => {
-    const { updateMainEditionLabelService } = await import(
-      "@/services/product_edition.service"
-    );
-    await updateMainEditionLabelService({ product_id: productId, label: "Original" });
-    expect(updateMainEditionLabel).toHaveBeenCalledWith(productId, "Original");
-  });
-
-  it("refuses a main name already used by an edition", async () => {
-    const { updateMainEditionLabelService } = await import(
-      "@/services/product_edition.service"
-    );
-    await expect(
-      updateMainEditionLabelService({ product_id: productId, label: " copy a " }),
-    ).rejects.toThrow("already named");
-    expect(updateMainEditionLabel).not.toHaveBeenCalled();
-  });
-
-  it("refuses an edition named like the main product", async () => {
-    getProductById.mockResolvedValue({ id: productId, main_edition_label: "Original" });
-    const { createProductEditionService } = await import(
-      "@/services/product_edition.service"
-    );
-    await expect(
-      createProductEditionService({
-        product_id: productId,
-        name: "original",
-        description: null,
-        price: null,
-        sort_order: 0,
-      }),
-    ).rejects.toThrow("main product choice");
-    expect(createProductEdition).not.toHaveBeenCalled();
-  });
-
-  it("refuses an edition named Standard while the main product has no name", async () => {
-    const { createProductEditionService } = await import(
-      "@/services/product_edition.service"
-    );
+    const { createProductEditionService } = await import("@/services/product_edition.service");
     await expect(
       createProductEditionService({
         product_id: productId,
         name: "Standard",
-        description: null,
         price: null,
         sort_order: 0,
       }),
-    ).rejects.toThrow("main product choice");
+    ).resolves.toMatchObject({ name: "Standard" });
+  });
+
+  it("reorders editions, saving only the ones that moved", async () => {
+    getProductEditionsByProductId.mockResolvedValue([
+      original,
+      { ...copyA, sort_order: 1 },
+    ]);
+    const { reorderProductEditionsService } = await import("@/services/product_edition.service");
+    await reorderProductEditionsService({
+      product_id: productId,
+      edition_ids: [copyA.id, original.id],
+    });
+    expect(updateProductEdition.mock.calls).toEqual([
+      [copyA.id, { sort_order: 0 }],
+      [original.id, { sort_order: 1 }],
+    ]);
+  });
+
+  it("refuses an order that doesn't list every edition once", async () => {
+    getProductEditionsByProductId.mockResolvedValue([original, copyA]);
+    const { reorderProductEditionsService } = await import("@/services/product_edition.service");
+    await expect(
+      reorderProductEditionsService({ product_id: productId, edition_ids: [copyA.id] }),
+    ).rejects.toThrow("changed meanwhile");
+    await expect(
+      reorderProductEditionsService({
+        product_id: productId,
+        edition_ids: [copyA.id, copyA.id],
+      }),
+    ).rejects.toThrow("changed meanwhile");
+    expect(updateProductEdition).not.toHaveBeenCalled();
   });
 });
 
@@ -391,31 +403,26 @@ describe("review fixes: SKUs, per-choice prices, hidden editions", () => {
     ]);
   });
 
-  it("names the SKU and choice that are already used", async () => {
-    getProductEditionsByProductId.mockResolvedValue([copyA]);
+  it("names the SKU and edition that are already used", async () => {
+    getProductEditionsByProductId.mockResolvedValue([original, copyA]);
     getTakenVariantSkus.mockResolvedValue(["BAG-RED-M-COPY-A"]);
     const { createProductVariantForEditionsService } = await import(
       "@/services/product_variant.service"
     );
     await expect(
-      createProductVariantForEditionsService(input, ["main", copyA.id]),
+      createProductVariantForEditionsService(input, [original.id, copyA.id]),
     ).rejects.toThrow('SKU already used by another variant: "BAG-RED-M-COPY-A" (Copy A)');
     expect(createProductVariants).not.toHaveBeenCalled();
   });
 
-  it("gives each choice its own price override", async () => {
+  it("keeps a special price given for the new variant", async () => {
     getProductEditionsByProductId.mockResolvedValue([copyA]);
     const { createProductVariantForEditionsService } = await import(
       "@/services/product_variant.service"
     );
-    await createProductVariantForEditionsService(
-      { ...input, price_override: 999 },
-      ["main", copyA.id],
-      { main: 120, [copyA.id]: null },
-    );
+    await createProductVariantForEditionsService({ ...input, price_override: 99 }, [copyA.id]);
     expect(createProductVariants.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ edition_id: null, price_override: 120 }),
-      expect.objectContaining({ edition_id: copyA.id, price_override: null }),
+      expect.objectContaining({ edition_id: copyA.id, price_override: 99 }),
     ]);
   });
 
@@ -485,31 +492,31 @@ describe("copy a variant to other editions", () => {
     );
   });
 
-  it("adds one row per other choice with the same attributes and stock, each at its choice's price", async () => {
+  it("adds one row per other edition with the same attributes, stock and special price", async () => {
     const { copyProductVariantToEditionsService } = await import(
       "@/services/product_variant.service"
     );
     const rows = await copyProductVariantToEditionsService(sourceVariant.id, [
-      "main",
+      original.id,
       copyB.id,
       copyA.id, // its own edition is skipped
     ]);
     expect(rows).toHaveLength(2);
     expect(createProductVariants.mock.calls[0][0]).toEqual([
       expect.objectContaining({
-        edition_id: null,
+        edition_id: original.id,
         color: "#FF0000",
         size: "M",
         material: "Leather",
         quantity_stock: 7,
-        sku_variant: "BAG-RED-M",
-        price_override: null,
+        sku_variant: "BAG-RED-M-ORIGINAL",
+        price_override: 55,
       }),
       expect.objectContaining({
         edition_id: copyB.id,
         quantity_stock: 7,
         sku_variant: "BAG-RED-M-COPY-B",
-        price_override: null,
+        price_override: 55,
       }),
     ]);
   });
@@ -523,7 +530,7 @@ describe("copy a variant to other editions", () => {
       "@/services/product_variant.service"
     );
     await expect(
-      copyProductVariantToEditionsService(sourceVariant.id, ["main", copyB.id]),
+      copyProductVariantToEditionsService(sourceVariant.id, [original.id, copyB.id]),
     ).rejects.toThrow("already exists for: Copy B");
     expect(createProductVariants).not.toHaveBeenCalled();
   });
@@ -539,24 +546,24 @@ describe("copy a variant to other editions", () => {
     expect(createProductVariants).not.toHaveBeenCalled();
   });
 
-  it("leaves the SKU empty when no distinct one can be derived", async () => {
-    getProductVariantById.mockResolvedValue({ ...sourceVariant, sku_variant: "CUSTOM-1" });
+  it("leaves the SKU empty when the variant has none", async () => {
+    getProductVariantById.mockResolvedValue({ ...sourceVariant, sku_variant: null });
     const { copyProductVariantToEditionsService } = await import(
       "@/services/product_variant.service"
     );
-    await copyProductVariantToEditionsService(sourceVariant.id, ["main"]);
+    await copyProductVariantToEditionsService(sourceVariant.id, [copyB.id]);
     expect(createProductVariants.mock.calls[0][0]).toEqual([
-      expect.objectContaining({ edition_id: null, sku_variant: null }),
+      expect.objectContaining({ edition_id: copyB.id, sku_variant: null }),
     ]);
   });
 
-  it("needs at least one other choice", async () => {
+  it("needs at least one other edition", async () => {
     const { copyProductVariantToEditionsService } = await import(
       "@/services/product_variant.service"
     );
     await expect(
       copyProductVariantToEditionsService(sourceVariant.id, [copyA.id]),
-    ).rejects.toThrow("Choose at least one other option");
+    ).rejects.toThrow("Choose at least one other edition");
   });
 
   it("rejects non-admins", async () => {
@@ -567,6 +574,128 @@ describe("copy a variant to other editions", () => {
     await expect(
       copyProductVariantToEditionsService(sourceVariant.id, [copyB.id]),
     ).rejects.toThrow("Forbidden");
+    expect(createProductVariants).not.toHaveBeenCalled();
+  });
+});
+
+describe("add variants in bulk", () => {
+  const generate = {
+    product_id: productId,
+    edition_ids: [original.id, copyA.id],
+    colors: ["red", "#3b82f6"],
+    sizes: ["S", "M"],
+    materials: ["Leather"],
+    quantity_stock: 5,
+    sku_prefix: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireAdmin.mockResolvedValue(adminProfile);
+    getProductEditionsByProductId.mockResolvedValue([original, copyA]);
+    getProductVariantsByProductId.mockResolvedValue([]);
+    getTakenVariantSkus.mockResolvedValue([]);
+    createProductVariants.mockImplementation(async (rows: unknown[]) =>
+      rows.map((row, i) => ({ id: `v${i}`, ...(row as object) })),
+    );
+  });
+
+  it("creates every edition x color x size x material combination", async () => {
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    const result = await generateProductVariantsService(generate);
+    expect(result.created).toHaveLength(8);
+    expect(result.skipped).toBe(0);
+    const rows = createProductVariants.mock.calls[0][0];
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        edition_id: original.id,
+        color: "#EF4444",
+        size: "S",
+        material: "Leather",
+        quantity_stock: 5,
+        sku_variant: null,
+        price_override: null,
+      }),
+    );
+    expect(new Set(rows.map((row: { color: string }) => row.color))).toEqual(
+      new Set(["#EF4444", "#3B82F6"]),
+    );
+  });
+
+  it("skips combinations that already exist", async () => {
+    getProductVariantsByProductId.mockResolvedValue([
+      { id: "x", product_id: productId, edition_id: copyA.id, color: "#EF4444", size: "M", material: "Leather" },
+    ]);
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    const result = await generateProductVariantsService(generate);
+    expect(result.created).toHaveLength(7);
+    expect(result.skipped).toBe(1);
+  });
+
+  it("creates nothing when every combination exists", async () => {
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    getProductVariantsByProductId.mockResolvedValue([
+      { id: "x", product_id: productId, edition_id: copyA.id, color: "#EF4444", size: "M", material: "Leather" },
+    ]);
+    await expect(
+      generateProductVariantsService({
+        ...generate,
+        edition_ids: [copyA.id],
+        colors: ["#EF4444"],
+        sizes: ["M"],
+      }),
+    ).resolves.toEqual({ created: [], skipped: 1 });
+    expect(createProductVariants).not.toHaveBeenCalled();
+  });
+
+  it("builds SKUs from a prefix with the edition code", async () => {
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    await generateProductVariantsService({
+      ...generate,
+      edition_ids: [copyA.id],
+      colors: ["#EF4444"],
+      sizes: ["M"],
+      sku_prefix: "BAG",
+    });
+    expect(createProductVariants.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ sku_variant: "BAG-COPY-A-RED-M-LEATHER" }),
+    ]);
+  });
+
+  it("refuses generated SKUs that are already used", async () => {
+    getTakenVariantSkus.mockResolvedValue(["BAG-COPY-A-RED-M-LEATHER"]);
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    await expect(
+      generateProductVariantsService({
+        ...generate,
+        edition_ids: [copyA.id],
+        colors: ["#EF4444"],
+        sizes: ["M"],
+        sku_prefix: "BAG",
+      }),
+    ).rejects.toThrow("SKU already used");
+    expect(createProductVariants).not.toHaveBeenCalled();
+  });
+
+  it("needs an edition when the product has editions", async () => {
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    await expect(
+      generateProductVariantsService({ ...generate, edition_ids: [] }),
+    ).rejects.toThrow("Choose which edition(s)");
+  });
+
+  it("works for a product without editions", async () => {
+    getProductEditionsByProductId.mockResolvedValue([]);
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    const result = await generateProductVariantsService({ ...generate, edition_ids: [] });
+    expect(result.created).toHaveLength(4);
+    expect(createProductVariants.mock.calls[0][0][0]).toMatchObject({ edition_id: null });
+  });
+
+  it("rejects non-admins", async () => {
+    requireAdmin.mockRejectedValue(new Error("Forbidden"));
+    const { generateProductVariantsService } = await import("@/services/product_variant.service");
+    await expect(generateProductVariantsService(generate)).rejects.toThrow("Forbidden");
     expect(createProductVariants).not.toHaveBeenCalled();
   });
 });

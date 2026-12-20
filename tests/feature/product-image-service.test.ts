@@ -8,7 +8,7 @@ const setPrimaryProductImage = vi.fn();
 const getProductImageById = vi.fn();
 const deleteProductImageById = vi.fn();
 const getProductImagesByProductId = vi.fn();
-const getProductVariantById = vi.fn();
+const updateProductImageColor = vi.fn();
 const extractStorageObjectPath = vi.fn();
 const removeFiles = vi.fn();
 const getPublicUrl = vi.fn();
@@ -28,10 +28,7 @@ vi.mock("@/repositories/product_images.repository", () => ({
     deleteProductImageById(...args),
   getProductImagesByProductId: (...args: unknown[]) =>
     getProductImagesByProductId(...args),
-}));
-
-vi.mock("@/repositories/product_variant.repository", () => ({
-  getProductVariantById: (...args: unknown[]) => getProductVariantById(...args),
+  updateProductImageColor: (...args: unknown[]) => updateProductImageColor(...args),
 }));
 
 vi.mock("@/repositories/storage.repository", () => ({
@@ -45,7 +42,6 @@ vi.mock("@/repositories/storage.repository", () => ({
 const productId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 const otherProductId = "c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33";
 const imageId = "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
-const variantId = "d3eebc99-9c0b-4ef8-bb6d-6bb9bd380a44";
 
 describe("product_image.service", () => {
   beforeEach(() => {
@@ -76,7 +72,7 @@ describe("product_image.service", () => {
       product_id: productId,
       url_image: "https://cdn.example/a.png",
       is_primary: true,
-      customised_product_id: null,
+      color: null,
     });
   });
 
@@ -95,57 +91,26 @@ describe("product_image.service", () => {
     );
   });
 
-  it("assigns image to a variant of the same product", async () => {
+  it("links a photo to a color (stored like variant colors)", async () => {
     requireAdmin.mockResolvedValue(adminProfile);
     hasPrimaryImage.mockResolvedValue(true);
-    getProductVariantById.mockResolvedValue({
-      id: variantId,
-      product_id: productId,
-    });
     createProductImage.mockResolvedValue({ id: imageId });
     const { addProductImageService } = await import(
       "@/services/product_image.service"
     );
     await expect(
-      addProductImageService(
-        productId,
-        "https://cdn.example/variant.png",
-        variantId,
-      ),
+      addProductImageService(productId, "https://cdn.example/red.png", " #ef4444 "),
     ).resolves.toBe(true);
     expect(createProductImage).toHaveBeenCalledWith({
       product_id: productId,
-      url_image: "https://cdn.example/variant.png",
+      url_image: "https://cdn.example/red.png",
       is_primary: false,
-      customised_product_id: variantId,
+      color: "#EF4444",
     });
   });
 
-  it("rejects variant that belongs to another product", async () => {
+  it("uploadAndAddProductImageService links the color and inserts the row", async () => {
     requireAdmin.mockResolvedValue(adminProfile);
-    getProductVariantById.mockResolvedValue({
-      id: variantId,
-      product_id: otherProductId,
-    });
-    const { addProductImageService } = await import(
-      "@/services/product_image.service"
-    );
-    await expect(
-      addProductImageService(
-        productId,
-        "https://cdn.example/variant.png",
-        variantId,
-      ),
-    ).rejects.toThrow("Variant does not belong to this product");
-    expect(createProductImage).not.toHaveBeenCalled();
-  });
-
-  it("uploadAndAddProductImageService assigns variant and inserts row", async () => {
-    requireAdmin.mockResolvedValue(adminProfile);
-    getProductVariantById.mockResolvedValue({
-      id: variantId,
-      product_id: productId,
-    });
     uploadPublicFile.mockResolvedValue({ success: true });
     getPublicUrl.mockResolvedValue("https://cdn.example/products/x.png");
     hasPrimaryImage.mockResolvedValue(false);
@@ -156,35 +121,40 @@ describe("product_image.service", () => {
     );
     const file = new File(["img"], "x.png", { type: "image/png" });
     await expect(
-      uploadAndAddProductImageService(productId, file, variantId),
+      uploadAndAddProductImageService(productId, file, "#3B82F6"),
     ).resolves.toEqual({ success: true });
     expect(createProductImage).toHaveBeenCalledWith(
       expect.objectContaining({
         product_id: productId,
-        customised_product_id: variantId,
+        color: "#3B82F6",
         is_primary: true,
       }),
     );
   });
 
-  it("uploadAndAddProductImageService rejects foreign variant", async () => {
+  it("setProductImageColorService changes the color of a photo of this product", async () => {
     requireAdmin.mockResolvedValue(adminProfile);
-    getProductVariantById.mockResolvedValue({
-      id: variantId,
-      product_id: otherProductId,
-    });
-
-    const { uploadAndAddProductImageService } = await import(
+    getProductImageById.mockResolvedValue({ id: imageId, product_id: productId });
+    const { setProductImageColorService } = await import(
       "@/services/product_image.service"
     );
-    const file = new File(["img"], "x.png", { type: "image/png" });
+    await setProductImageColorService(productId, imageId, "#22C55E");
+    expect(updateProductImageColor).toHaveBeenCalledWith(imageId, "#22C55E");
+
+    await setProductImageColorService(productId, imageId, null);
+    expect(updateProductImageColor).toHaveBeenLastCalledWith(imageId, null);
+  });
+
+  it("setProductImageColorService refuses a photo of another product", async () => {
+    requireAdmin.mockResolvedValue(adminProfile);
+    getProductImageById.mockResolvedValue({ id: imageId, product_id: otherProductId });
+    const { setProductImageColorService } = await import(
+      "@/services/product_image.service"
+    );
     await expect(
-      uploadAndAddProductImageService(productId, file, variantId),
-    ).resolves.toEqual({
-      success: false,
-      error: "Variant does not belong to this product",
-    });
-    expect(uploadPublicFile).not.toHaveBeenCalled();
+      setProductImageColorService(productId, imageId, "#22C55E"),
+    ).rejects.toThrow("Image not found.");
+    expect(updateProductImageColor).not.toHaveBeenCalled();
   });
 
   it("deleteProductImageService removes storage and promotes next primary", async () => {

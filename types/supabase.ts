@@ -169,6 +169,7 @@ export type Database = {
           url_image: string
           is_primary: boolean
           customised_product_id: string | null
+          color: string | null
           created_at: string
         }
         Insert: {
@@ -177,6 +178,7 @@ export type Database = {
           url_image: string
           is_primary?: boolean
           customised_product_id?: string | null
+          color?: string | null
           created_at?: string
         }
         Update: {
@@ -185,6 +187,7 @@ export type Database = {
           url_image?: string
           is_primary?: boolean
           customised_product_id?: string | null
+          color?: string | null
           created_at?: string
         }
         Relationships: [

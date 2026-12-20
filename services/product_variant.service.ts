@@ -18,8 +18,14 @@ import { canonicalizeColorForStorage } from "@/lib/constants/color-palette";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getProductEditionsByProductIdOrThrow } from "@/repositories/product_edition.repository";
 import { editionSkuCodes, skuForEdition } from "@/lib/products/edition-sku";
-import { isMainEditionKey, MAIN_EDITION_KEY } from "@/lib/products/main-edition";
 import { suggestSkuForMove } from "@/lib/products/variant-move";
+import {
+  buildVariantCombinations,
+  generatedVariantSku,
+  uniqueValues,
+  variantComboKey,
+} from "@/lib/products/variant-combinations";
+import type { GenerateProductVariantsInput } from "@/lib/validators/product_variant/generate";
 import type { ProductEdition, ProductVariant } from "@/types/product";
 
 function sameAttrs(
@@ -33,27 +39,58 @@ function sameAttrs(
   );
 }
 
+export const EDITION_REQUIRED_MESSAGE =
+  "This product has editions. Choose which edition(s) the variant belongs to.";
+
 /**
- * Resolve which choices a new variant is created for. Each requested id is an
- * edition id of this product, or MAIN_EDITION_KEY for the main product
- * (edition NULL, product price). Nothing requested means the main product.
+ * Editions a new variant is created for. Each requested id must be an edition
+ * of this product. A product with editions needs at least one; a product
+ * without editions gets [null] (no edition).
  */
 function resolveTargetEditions(
   editions: ProductEdition[],
   requestedIds: string[],
 ): Array<ProductEdition | null> {
   const ids = Array.from(new Set(requestedIds.filter(Boolean)));
-  if (ids.length === 0) return [null];
+  if (editions.length === 0) {
+    if (ids.length > 0) {
+      throw new Error("The selected edition does not belong to this product.");
+    }
+    return [null];
+  }
+  if (ids.length === 0) {
+    throw new Error(EDITION_REQUIRED_MESSAGE);
+  }
 
   const byId = new Map(editions.map((edition) => [edition.id, edition]));
   return ids.map((id) => {
-    if (isMainEditionKey(id)) return null;
     const edition = byId.get(id);
     if (!edition) {
       throw new Error("The selected edition does not belong to this product.");
     }
     return edition;
   });
+}
+
+/** "SKU already used" error naming each clashing SKU (and its edition). */
+async function assertSkusFree(
+  rows: CreateProductVariantInput[],
+  editionNameOf: (row: CreateProductVariantInput) => string | null,
+  hint: string,
+): Promise<void> {
+  const skus = rows.map((row) => row.sku_variant).filter((sku): sku is string => Boolean(sku));
+  if (new Set(skus).size !== skus.length) {
+    throw new Error(`Two of the new variants would get the same SKU. ${hint}`);
+  }
+  const taken = new Set(await getTakenVariantSkus(skus));
+  if (taken.size === 0) return;
+  const used = rows
+    .filter((row) => row.sku_variant && taken.has(row.sku_variant))
+    .map((row) => {
+      const edition = editionNameOf(row);
+      return edition ? `"${row.sku_variant}" (${edition})` : `"${row.sku_variant}"`;
+    });
+  throw new Error(`SKU already used by another variant: ${used.join(", ")}. ${hint}`);
 }
 
 /**
@@ -88,17 +125,13 @@ export async function createProductVariantService(
 
 /**
  * Create a variant for one or more editions (admin): one row per edition,
- * each with its own stock, SKU and price override. Products without editions
- * get a single row. All rows are inserted in one statement.
- *
- * `priceOverrides` gives each choice its own override, keyed by edition id or
- * MAIN_EDITION_KEY (null = the choice's own price). A choice missing from it
- * uses `input.price_override`.
+ * each with the same stock. Products without editions get a single row. All
+ * rows are inserted in one statement. With several editions, each SKU gets the
+ * edition code as a suffix so SKUs stay unique.
  */
 export async function createProductVariantForEditionsService(
   input: z.infer<typeof createProductVariantSchema>,
   editionIds: string[],
-  priceOverrides: Record<string, number | null> = {},
 ): Promise<ProductVariant[]> {
   await requireAdmin();
 
@@ -125,59 +158,107 @@ export async function createProductVariantForEditionsService(
     ),
   );
   if (clashes.length > 0) {
-    const names = clashes.map((edition) => edition?.name ?? "the main product");
     throw new Error(
       editions.length > 0
-        ? `A variant with this color, size, and material already exists for: ${names.join(", ")}.`
+        ? `A variant with this color, size, and material already exists for: ${clashes
+            .map((edition) => edition?.name ?? "")
+            .join(", ")}.`
         : "A variant with this color, size, and material already exists for this product.",
     );
   }
 
   const skuCodes = editionSkuCodes(editions);
-  const rows: CreateProductVariantInput[] = targets.map((edition) => {
-    const key = edition?.id ?? MAIN_EDITION_KEY;
-    return {
-      product_id: input.product_id,
-      edition_id: edition?.id ?? null,
-      ...attrs,
-      quantity_stock: input.quantity_stock ?? 0,
-      sku_variant: edition
-        ? skuForEdition(input.sku_variant, edition.name, targets.length, skuCodes.get(edition.id))
-        : (input.sku_variant ?? null),
-      price_override:
-        key in priceOverrides ? priceOverrides[key] : (input.price_override ?? null),
-    };
-  });
+  const rows: CreateProductVariantInput[] = targets.map((edition) => ({
+    product_id: input.product_id,
+    edition_id: edition?.id ?? null,
+    ...attrs,
+    quantity_stock: input.quantity_stock ?? 0,
+    sku_variant: edition
+      ? skuForEdition(input.sku_variant, edition.name, targets.length, skuCodes.get(edition.id))
+      : (input.sku_variant ?? null),
+    price_override: input.price_override ?? null,
+  }));
 
-  // Name the clashing SKU (and its choice) instead of a generic database error.
-  const skus = rows.map((row) => row.sku_variant).filter((sku): sku is string => Boolean(sku));
-  const taken = new Set(await getTakenVariantSkus(skus));
-  if (taken.size > 0) {
-    const clashes = rows
-      .map((row, index) => ({ sku: row.sku_variant, edition: targets[index] }))
-      .filter((row) => row.sku && taken.has(row.sku))
-      .map((row) =>
-        editions.length > 0
-          ? `"${row.sku}" (${row.edition?.name ?? "the main product"})`
-          : `"${row.sku}"`,
-      );
-    throw new Error(
-      `SKU already used by another variant: ${clashes.join(", ")}. Change the SKU and try again.`,
-    );
-  }
+  const editionName = new Map(editions.map((edition) => [edition.id, edition.name]));
+  await assertSkusFree(
+    rows,
+    (row) => (row.edition_id ? editionName.get(row.edition_id) ?? null : null),
+    "Change the SKU and try again.",
+  );
 
   return createProductVariants(rows);
 }
 
 /**
- * Copy an existing variant into other choices (main product and/or editions).
- * A variant row belongs to one choice, so "sell this variant in edition B too"
- * means a new row per choice with the same color, size, material, stock and
- * no price override (each copy uses its choice's price).
+ * Add variants in bulk (admin): every edition x color x size x material
+ * combination. Combinations that already exist are skipped, so the admin can
+ * run it again later to add a new size or color. New variants have no special
+ * price (they use their edition's price, or the product price).
+ */
+export async function generateProductVariantsService(
+  input: GenerateProductVariantsInput,
+): Promise<{ created: ProductVariant[]; skipped: number }> {
+  await requireAdmin();
+
+  const [editions, existing] = await Promise.all([
+    getProductEditionsByProductIdOrThrow(input.product_id),
+    getProductVariantsByProductId(input.product_id),
+  ]);
+
+  const targets = resolveTargetEditions(editions, input.edition_ids);
+  const colors = uniqueValues(input.colors.map(canonicalizeColorForStorage));
+  const sizes = uniqueValues(input.sizes);
+  const materials = uniqueValues(input.materials);
+
+  const existingKeys = new Set(existing.map(variantComboKey));
+  const combos = buildVariantCombinations({
+    editionIds: targets.map((edition) => edition?.id ?? null),
+    colors,
+    sizes,
+    materials,
+  });
+  const fresh = combos.filter((combo) => !existingKeys.has(variantComboKey(combo)));
+  const skipped = combos.length - fresh.length;
+  if (fresh.length === 0) {
+    return { created: [], skipped };
+  }
+
+  const skuCodes = editionSkuCodes(editions);
+  const rows: CreateProductVariantInput[] = fresh.map((combo) => ({
+    product_id: input.product_id,
+    edition_id: combo.edition_id,
+    color: combo.color,
+    size: combo.size,
+    material: combo.material,
+    quantity_stock: input.quantity_stock,
+    sku_variant: generatedVariantSku(input.sku_prefix, {
+      editionCode:
+        combo.edition_id && editions.length > 1 ? skuCodes.get(combo.edition_id) : null,
+      color: combo.color,
+      size: combo.size,
+      material: combo.material,
+    }),
+    price_override: null,
+  }));
+
+  const editionName = new Map(editions.map((edition) => [edition.id, edition.name]));
+  await assertSkusFree(
+    rows,
+    (row) => (row.edition_id ? editionName.get(row.edition_id) ?? null : null),
+    "Use another SKU prefix, or leave it empty.",
+  );
+
+  return { created: await createProductVariants(rows), skipped };
+}
+
+/**
+ * Copy an existing variant into other editions of its product. A variant row
+ * belongs to one edition, so "sell this variant in edition B too" means a new
+ * row per edition with the same color, size, material, stock and special price.
  *
- * SKUs follow the same suffix rule as moving a variant ("TS-RED-COPY-A" ->
- * "TS-RED-COPY-B"); when no distinct SKU can be derived the copy gets none.
- * All copies are inserted together, so either every copy is created or none.
+ * SKUs follow the edition suffix rule ("TS-RED-COPY-A" -> "TS-RED-COPY-B");
+ * when no distinct SKU can be derived the copy gets none. All copies are
+ * inserted together, so either every copy is created or none.
  */
 export async function copyProductVariantToEditionsService(
   variantId: string,
@@ -198,12 +279,11 @@ export async function copyProductVariantToEditionsService(
     throw new Error("This product has no editions to copy the variant to.");
   }
 
-  const sourceKey = source.edition_id ?? MAIN_EDITION_KEY;
   const requested = Array.from(new Set(targetIds.filter(Boolean))).filter(
-    (id) => id !== sourceKey,
+    (id) => id !== source.edition_id,
   );
   if (requested.length === 0) {
-    throw new Error("Choose at least one other option to copy this variant to.");
+    throw new Error("Choose at least one other edition to copy this variant to.");
   }
   const targets = resolveTargetEditions(editions, requested);
 
@@ -221,9 +301,10 @@ export async function copyProductVariantToEditionsService(
     ),
   );
   if (clashes.length > 0) {
-    const names = clashes.map((edition) => edition?.name ?? "the main product");
     throw new Error(
-      `A variant with this color, size, and material already exists for: ${names.join(", ")}.`,
+      `A variant with this color, size, and material already exists for: ${clashes
+        .map((edition) => edition?.name ?? "")
+        .join(", ")}.`,
     );
   }
 
@@ -232,26 +313,18 @@ export async function copyProductVariantToEditionsService(
     edition_id: edition?.id ?? null,
     ...attrs,
     quantity_stock: source.quantity_stock ?? 0,
-    sku_variant: suggestSkuForMove(
-      source.sku_variant,
-      sourceKey,
-      edition?.id ?? MAIN_EDITION_KEY,
-      editions,
-    ),
-    price_override: null,
+    sku_variant: edition
+      ? suggestSkuForMove(source.sku_variant, source.edition_id ?? null, edition.id, editions)
+      : null,
+    price_override: source.price_override ?? null,
   }));
 
-  const skus = rows.map((row) => row.sku_variant).filter((sku): sku is string => Boolean(sku));
-  const taken = new Set(await getTakenVariantSkus(skus));
-  if (taken.size > 0) {
-    const used = rows
-      .map((row, index) => ({ sku: row.sku_variant, edition: targets[index] }))
-      .filter((row) => row.sku && taken.has(row.sku))
-      .map((row) => `"${row.sku}" (${row.edition?.name ?? "the main product"})`);
-    throw new Error(
-      `SKU already used by another variant: ${used.join(", ")}. Copy without it or change the SKU first.`,
-    );
-  }
+  const editionName = new Map(editions.map((edition) => [edition.id, edition.name]));
+  await assertSkusFree(
+    rows,
+    (row) => (row.edition_id ? editionName.get(row.edition_id) ?? null : null),
+    "Copy without it or change the SKU first.",
+  );
 
   return createProductVariants(rows);
 }
@@ -279,11 +352,11 @@ export async function updateProductVariantService(
   if (input.edition_id !== undefined) {
     const productId = input.product_id ?? existing.product_id;
     const editions = await getProductEditionsByProductIdOrThrow(productId);
-    // NULL moves the variant to the main product, which is always allowed.
-    if (
-      input.edition_id !== null &&
-      !editions.some((edition) => edition.id === input.edition_id)
-    ) {
+    if (input.edition_id === null) {
+      if (editions.length > 0) {
+        throw new Error(EDITION_REQUIRED_MESSAGE);
+      }
+    } else if (!editions.some((edition) => edition.id === input.edition_id)) {
       throw new Error("The selected edition does not belong to this product.");
     }
   }
