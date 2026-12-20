@@ -3,22 +3,19 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { DEFAULT_MAIN_EDITION_LABEL } from "@/lib/products/main-edition";
 import { EDITION_NAME_MAX } from "@/lib/validators/product_edition/base";
 import { CREATE_FORM_MAX_EDITIONS } from "@/lib/validators/product/create_with_variants";
 
 export type EditionDraftRow = {
   key: string;
   name: string;
-  description: string;
   price: string;
   allowFree: boolean;
 };
 
-export type EditionFieldErrors = Partial<Record<"name" | "description" | "price", string>>;
+export type EditionFieldErrors = Partial<Record<"name" | "price", string>>;
 
 export function createEmptyEditionDraft(): EditionDraftRow {
   return {
@@ -27,7 +24,6 @@ export function createEmptyEditionDraft(): EditionDraftRow {
         ? `ed-${crypto.randomUUID()}`
         : `ed-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     name: "",
-    description: "",
     price: "",
     allowFree: false,
   };
@@ -35,29 +31,23 @@ export function createEmptyEditionDraft(): EditionDraftRow {
 
 interface EditionsDraftSectionProps {
   editions: EditionDraftRow[];
-  mainLabel: string;
   productPrice: number;
   errorsByIndex: Record<number, EditionFieldErrors>;
-  mainLabelError?: string;
   disabled?: boolean;
   onEditionsChange: (editions: EditionDraftRow[]) => void;
-  onMainLabelChange: (label: string) => void;
 }
 
 /**
- * Optional editions while creating a product (e.g. "Original" / "Copy A").
- * Each edition is its own choice with its own price; variant rows below pick
- * which choices they are sold as.
+ * Optional editions while creating a product (e.g. "Original" / "Copy A"):
+ * a name and an optional price each. Variant rows below pick the editions
+ * they are sold in.
  */
 export function EditionsDraftSection({
   editions,
-  mainLabel,
   productPrice,
   errorsByIndex,
-  mainLabelError,
   disabled = false,
   onEditionsChange,
-  onMainLabelChange,
 }: EditionsDraftSectionProps) {
   const updateRow = (index: number, patch: Partial<EditionDraftRow>) => {
     if (disabled) return;
@@ -83,7 +73,7 @@ export function EditionsDraftSection({
           <h2 className="text-lg font-semibold">Editions</h2>
           <p className="text-sm text-muted-foreground">
             Optional. Sell the product in more than one version, e.g. Original and Copy A, each
-            with its own price. Without editions, every variant is sold at the product price.
+            with its own name and price. Customers pick the edition like a color or size.
           </p>
         </div>
         <Button
@@ -98,25 +88,6 @@ export function EditionsDraftSection({
       </div>
 
       {editions.length > 0 && (
-        <>
-          <div className="space-y-2 max-w-sm">
-            <Label htmlFor="main-edition-label">Main product name</Label>
-            <Input
-              id="main-edition-label"
-              value={mainLabel}
-              onChange={(e) => onMainLabelChange(e.target.value.slice(0, EDITION_NAME_MAX))}
-              placeholder={DEFAULT_MAIN_EDITION_LABEL}
-              maxLength={EDITION_NAME_MAX}
-              disabled={disabled}
-            />
-            <p className="text-xs text-muted-foreground">
-              Shoppers see this beside the editions. Sold at the product price
-              {productPrice > 0 ? ` (${formatPrice(productPrice)})` : ""}. Empty shows &quot;
-              {DEFAULT_MAIN_EDITION_LABEL}&quot;.
-            </p>
-            {mainLabelError && <p className="text-xs text-destructive">{mainLabelError}</p>}
-          </div>
-
           <div className="space-y-4">
             {editions.map((row, index) => {
               const rowErrors = errorsByIndex[index] ?? {};
@@ -148,7 +119,7 @@ export function EditionsDraftSection({
                         onChange={(e) =>
                           updateRow(index, { name: e.target.value.slice(0, EDITION_NAME_MAX) })
                         }
-                        placeholder="e.g. Copy A"
+                        placeholder={index === 0 ? "e.g. Original" : "e.g. Copy A"}
                         maxLength={EDITION_NAME_MAX}
                         disabled={disabled}
                       />
@@ -184,26 +155,10 @@ export function EditionsDraftSection({
                       {rowErrors.price && <p className="text-xs text-destructive">{rowErrors.price}</p>}
                     </div>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor={`edition-description-${row.key}`}>Description</Label>
-                    <Textarea
-                      id={`edition-description-${row.key}`}
-                      value={row.description}
-                      onChange={(e) => updateRow(index, { description: e.target.value })}
-                      placeholder="Optional, e.g. what makes this edition different"
-                      rows={2}
-                      disabled={disabled}
-                    />
-                    {rowErrors.description && (
-                      <p className="text-xs text-destructive">{rowErrors.description}</p>
-                    )}
-                  </div>
                 </div>
               );
             })}
           </div>
-        </>
       )}
     </div>
   );

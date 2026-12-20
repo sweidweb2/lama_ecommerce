@@ -481,11 +481,6 @@ export function ProductCustomization({
               )
             })}
           </div>
-          {selectedEdition?.description && (
-            <p className="text-sm text-muted-foreground whitespace-pre-line" data-testid="edition-description">
-              {selectedEdition.description}
-            </p>
-          )}
           {showEditionAlert && (
             <p className="text-sm text-destructive font-medium">Please select an edition</p>
           )}

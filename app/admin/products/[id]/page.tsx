@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { EditProductDialog, type AdminProduct } from '@/components/admin/product/edit_form'
 import { DeleteProductDialog } from '@/components/admin/product/delete_dialog'
 import { VariantsTable, type ProductVariant } from '@/components/admin/product/VariantsTable'
-import { CreateVariantForm } from '@/components/admin/product/CreateVariantForm'
+import { AddVariantsForm } from '@/components/admin/product/AddVariantsForm'
 import { ProductEditionsManager } from '@/components/admin/product/ProductEditionsManager'
 import { AddImageForm } from '@/components/admin/product/AddImageForm'
 import { ChangePrimaryImageDialog } from '@/components/admin/product/ChangePrimaryImageDialog'
@@ -12,7 +12,6 @@ import { Breadcrumbs } from "@/components/common/Breadcrumbs"
 import { ProductViewsTable } from '@/components/admin/product/ProductViewsTable'
 import { StatCard } from '@/components/admin/stat-card'
 import { formatPrice } from '@/lib/utils'
-import { mainEditionLabel } from '@/lib/products/main-edition'
 import { decryptOrderId } from '@/lib/utils/encryption'
 import { Eye, ShoppingCart, ShoppingBag } from 'lucide-react'
 import { getAdminProductByIdService } from '@/services/product.service'
@@ -83,18 +82,18 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
     getProductEditionsService(product.id),
   ])
 
-  const mainName = mainEditionLabel(product.main_edition_label)
-
   const variantCountByEdition: Record<string, number> = {}
-  let variantsWithoutEdition = 0
   for (const variant of realVariants) {
     if (variant.edition_id) {
       variantCountByEdition[variant.edition_id] =
         (variantCountByEdition[variant.edition_id] ?? 0) + 1
-    } else {
-      variantsWithoutEdition += 1
     }
   }
+
+  // Colors of this product, for linking photos to a color.
+  const productColors = Array.from(
+    new Set(realVariants.map((variant) => variant.color).filter((c): c is string => Boolean(c))),
+  )
 
   // Convert ProductVariant from types to the format expected by VariantsTable
   const variants: ProductVariant[] = realVariants.map((variant) => ({
@@ -145,7 +144,6 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               showText
               brands={brands}
               categories={categories}
-              mainEditionName={editions.length > 0 ? mainName : undefined}
             />
             <DeleteProductDialog product={adminProduct} showText />
           </div>
@@ -197,15 +195,14 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                     </div>
                     <div>
                       <label className="text-sm font-medium text-muted-foreground">
-                        {editions.length > 0 ? `Price (${mainName})` : 'Price'}
+                        Price
                       </label>
                       <p className="text-2xl font-bold text-primary mt-1">
                         {formatPrice(product.price)}
                       </p>
                       {editions.length > 0 && (
                         <p className="text-xs text-muted-foreground mt-1">
-                          Price of the {mainName} choice. Editions without their own
-                          price use it too.
+                          Used by editions that don&apos;t have their own price.
                         </p>
                       )}
                     </div>
@@ -231,7 +228,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
               </CardContent>
             </Card>
 
-            {/* Editions (e.g. Original / Copy A) */}
+            {/* 1. Editions (optional, e.g. Original / Copy A) */}
             <Card>
               <CardHeader>
                 <CardTitle>Editions</CardTitle>
@@ -240,39 +237,33 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
                 <ProductEditionsManager
                   productId={product.id}
                   productPrice={product.price}
-                  mainLabel={product.main_edition_label ?? null}
                   editions={editions}
                   variantCountByEdition={variantCountByEdition}
-                  variantsWithoutEdition={variantsWithoutEdition}
+                  totalVariants={realVariants.length}
                 />
               </CardContent>
             </Card>
 
-            {/* Create Customized Product */}
+            {/* 2. Variants: add in bulk, then manage each one */}
             <Card>
               <CardHeader>
-                <CardTitle>Create Customized Product</CardTitle>
+                <CardTitle>Variants</CardTitle>
               </CardHeader>
-              <CardContent>
-                <CreateVariantForm
+              <CardContent className="space-y-6">
+                <AddVariantsForm
                   productId={product.id}
                   productPrice={product.price}
-                  mainLabel={mainName}
                   editions={editions}
+                  existingVariants={variants.map((v) => ({
+                    edition_id: v.edition_id ?? null,
+                    color: v.color,
+                    size: v.size,
+                    material: v.material,
+                  }))}
                 />
-              </CardContent>
-            </Card>
-
-            {/* Customized Products (Variants) */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Product Variants</CardTitle>
-              </CardHeader>
-              <CardContent>
                 <VariantsTable
                   variants={variants}
                   productPrice={product.price}
-                  mainLabel={mainName}
                   editions={editions}
                 />
               </CardContent>
@@ -287,20 +278,16 @@ export default async function ProductDetailsPage({ params }: ProductDetailsPageP
             {/* Product Image */}
             <Card>
               <CardHeader>
-                <CardTitle>Product Image</CardTitle>
+                <CardTitle>Photos</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <ProductImageGallery
                   productId={product.id}
                   productName={product.name}
                   images={productImages}
-                  variants={variants.map((v) => ({
-                    id: v.id,
-                    color: v.color,
-                    size: v.size,
-                  }))}
+                  colors={productColors}
                 />
-                <AddImageForm productId={product.id} />
+                <AddImageForm productId={product.id} colors={productColors} />
                 <ChangePrimaryImageDialog productId={product.id} images={productImages} />
               </CardContent>
             </Card>

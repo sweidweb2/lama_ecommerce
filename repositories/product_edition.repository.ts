@@ -7,7 +7,6 @@ import type { ProductEdition } from "@/types/product";
 export interface CreateProductEditionRepoInput {
   product_id: string;
   name: string;
-  description: string | null;
   price: number | null;
   sort_order: number;
   is_hidden?: boolean;
@@ -15,7 +14,6 @@ export interface CreateProductEditionRepoInput {
 
 export interface UpdateProductEditionRepoInput {
   name?: string;
-  description?: string | null;
   price?: number | null;
   sort_order?: number;
   is_hidden?: boolean;
@@ -53,7 +51,7 @@ function editionWriteError(error: {
   }
   if (error.code === "23503" || haystack.includes("customised_products_edition_fk")) {
     return new Error(
-      "Cannot delete edition: variants still use it. Hide it instead to stop selling it, or move or delete those variants first.",
+      "Cannot delete edition: variants still use it. Hide it instead to stop selling it, or delete those variants first.",
     );
   }
   if (error.code === "23514") {
@@ -148,7 +146,7 @@ export async function getProductEditionById(
 
 /**
  * Create an edition. When it is the product's first edition, the database
- * moves the product's existing variants under it (same transaction).
+ * puts the product's existing variants under it (same transaction).
  */
 export async function createProductEdition(
   input: CreateProductEditionRepoInput,
@@ -173,7 +171,6 @@ export async function updateProductEdition(
 ): Promise<ProductEdition> {
   const updateData: Record<string, unknown> = {};
   if (input.name !== undefined) updateData.name = input.name;
-  if (input.description !== undefined) updateData.description = input.description;
   if (input.price !== undefined) updateData.price = input.price;
   if (input.sort_order !== undefined) updateData.sort_order = input.sort_order;
   if (input.is_hidden !== undefined) updateData.is_hidden = input.is_hidden;
@@ -221,51 +218,4 @@ export async function deleteProductEdition(id: string): Promise<void> {
     console.error("Error deleting product edition:", error);
     throw editionWriteError(error);
   }
-}
-
-/** Set the name of the main product choice (null = "Standard"). */
-export async function updateMainEditionLabel(
-  productId: string,
-  label: string | null,
-): Promise<void> {
-  const supabase = await createSupabaseServerActionClient();
-  const { data, error } = await supabase
-    .from("products")
-    .update({ main_edition_label: label } as never)
-    .eq("id", productId)
-    .select("id");
-
-  if (error) {
-    console.error("Error updating main edition label:", error);
-    if (error.code === "23514") {
-      throw new Error("The main product name must be 1 to 60 characters.");
-    }
-    throw new Error(error.message || "Failed to save the main product name.");
-  }
-  if (!data || data.length === 0) {
-    throw new Error("Product not found.");
-  }
-}
-
-/** Main product choice names for many products (admin lists). Missing = "Standard". */
-export async function getMainEditionLabelsByProductIds(
-  productIds: string[],
-): Promise<Map<string, string | null>> {
-  const labels = new Map<string, string | null>();
-  if (productIds.length === 0) return labels;
-
-  const supabase = await createSupabaseServerComponentClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, main_edition_label")
-    .in("id", productIds);
-
-  if (error) {
-    console.error("Error fetching main edition labels:", error);
-    return labels;
-  }
-  for (const row of data ?? []) {
-    labels.set(row.id, row.main_edition_label ?? null);
-  }
-  return labels;
 }

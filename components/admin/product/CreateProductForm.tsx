@@ -34,7 +34,6 @@ import {
   type EditionFieldErrors,
 } from "@/components/admin/product/EditionsDraftSection";
 import { resolveEditionPrice } from "@/lib/pricing/variant-price";
-import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition";
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
   MAX_SERVER_ACTION_UPLOAD_LABEL,
@@ -82,19 +81,23 @@ export function CreateProductForm({
   >({});
   const [variantsFormError, setVariantsFormError] = useState<string | undefined>();
   const [editions, setEditions] = useState<EditionDraftRow[]>([]);
-  const [mainLabel, setMainLabel] = useState("");
   const [editionErrors, setEditionErrors] = useState<Record<number, EditionFieldErrors>>({});
 
-  // Removing an edition also removes it from the variant rows that chose it.
+  // A new edition is added to every variant row (untick it where it doesn't
+  // apply); a removed edition is taken off the rows that chose it.
   const handleEditionsChange = (next: EditionDraftRow[]) => {
     const keys = new Set(next.map((edition) => edition.key));
+    const previous = new Set(editions.map((edition) => edition.key));
+    const added = next.map((edition) => edition.key).filter((key) => !previous.has(key));
     setEditions(next);
     setVariants((rows) =>
       rows.map((row) => {
-        const kept = row.edition_keys.filter(
-          (key) => key === MAIN_EDITION_KEY || keys.has(key),
-        );
-        return kept.length === row.edition_keys.length ? row : { ...row, edition_keys: kept };
+        const kept = row.edition_keys.filter((key) => keys.has(key));
+        const merged = [...kept, ...added.filter((key) => !kept.includes(key))];
+        return merged.length === row.edition_keys.length &&
+          merged.every((key, i) => key === row.edition_keys[i])
+          ? row
+          : { ...row, edition_keys: merged };
       }),
     );
     setEditionErrors({});
@@ -119,16 +122,20 @@ export function CreateProductForm({
       is_featured: isFeatured,
       is_trending: isTrending,
       is_active: isActive,
-      main_edition_label: editions.length > 0 ? mainLabel.trim() || null : null,
       editions: editions.map((edition) => ({
         key: edition.key,
         name: edition.name.trim(),
-        description: edition.description.trim() || null,
         price: edition.price.trim() === "" ? null : Number(edition.price),
         allow_free: edition.allowFree,
       })),
       variants: variants.map((row) => ({
-        edition_keys: editions.length > 0 ? row.edition_keys : [],
+        // With a single edition, every variant is in it.
+        edition_keys:
+          editions.length === 1
+            ? [editions[0].key]
+            : editions.length > 0
+              ? row.edition_keys
+              : [],
         color: row.color.trim(),
         size: row.size.trim(),
         material: row.material.trim(),
@@ -244,7 +251,6 @@ export function CreateProductForm({
       formData.set("is_active", parsed.data.is_active ? "true" : "false");
       formData.set("variants", JSON.stringify(parsed.data.variants));
       formData.set("editions", JSON.stringify(parsed.data.editions));
-      formData.set("main_edition_label", parsed.data.main_edition_label ?? "");
 
       for (let i = 0; i < variants.length; i += 1) {
         const file = variants[i]?.imageFile;
@@ -297,7 +303,6 @@ export function CreateProductForm({
       setIsActive(true);
       setVariants([createEmptyVariantDraft()]);
       setEditions([]);
-      setMainLabel("");
     } catch (error) {
       toast.error("Failed to create product");
       console.error("Error creating product:", error);
@@ -311,7 +316,6 @@ export function CreateProductForm({
   const variantChoices: VariantChoice[] =
     editions.length > 0
       ? [
-          { key: MAIN_EDITION_KEY, name: mainEditionLabel(mainLabel), price: basePrice, isMain: true },
           ...editions.map((edition, index) => ({
             key: edition.key,
             name: edition.name.trim() || `Edition ${index + 1}`,
@@ -546,13 +550,10 @@ export function CreateProductForm({
 
         <EditionsDraftSection
           editions={editions}
-          mainLabel={mainLabel}
           productPrice={basePrice}
           errorsByIndex={editionErrors}
-          mainLabelError={errors.main_edition_label}
           disabled={isSubmitting}
           onEditionsChange={handleEditionsChange}
-          onMainLabelChange={setMainLabel}
         />
 
         <ProductVariantsRepeater

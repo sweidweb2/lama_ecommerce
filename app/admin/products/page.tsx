@@ -12,11 +12,7 @@ import {
   getAdminProductStockFlagsService,
 } from "@/services/product.service";
 import { getProductVariantsByProductIdsService } from "@/services/product_variant.service";
-import {
-  getMainEditionLabelsByProductIdsService,
-  getProductEditionsByProductIdsService,
-} from "@/services/product_edition.service";
-import { mainEditionLabel } from "@/lib/products/main-edition";
+import { getProductEditionsByProductIdsService } from "@/services/product_edition.service";
 import { getBrandsService } from "@/services/brand.service";
 import { getAdminCategoriesService } from "@/services/category.service";
 import { encryptOrderId } from "@/lib/utils/encryption";
@@ -56,7 +52,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   // Everything below only needs the product ids, so it loads in one round.
   const productIds = pageResult.products.map((p) => p.id);
   const hasProducts = productIds.length > 0;
-  const [stockFlags, variants, editions, mainLabels] = await Promise.all([
+  const [stockFlags, variants, editions] = await Promise.all([
     getAdminProductStockFlagsService(productIds),
     hasProducts
       ? getProductVariantsByProductIdsService(productIds)
@@ -64,10 +60,6 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     hasProducts
       ? getProductEditionsByProductIdsService(productIds)
       : Promise.resolve([]),
-    // Labels for every listed product; only those with editions are used.
-    hasProducts
-      ? getMainEditionLabelsByProductIdsService(productIds)
-      : Promise.resolve(new Map<string, string | null>()),
   ]);
 
   const variantsByProductId = new Map<
@@ -75,18 +67,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     Array<ProductVariant & { edition_name?: string | null }>
   >();
   if (hasProducts) {
-    const productsWithEditions = new Set(editions.map((e) => e.product_id));
     const editionNameById = new Map(editions.map((e) => [e.id, e.name]));
     for (const variant of variants) {
       const list = variantsByProductId.get(variant.product_id) ?? [];
       list.push({
         ...variant,
-        // Main-product variants show the main name once the product has editions.
         edition_name: variant.edition_id
           ? editionNameById.get(variant.edition_id) ?? null
-          : productsWithEditions.has(variant.product_id)
-            ? mainEditionLabel(mainLabels.get(variant.product_id))
-            : null,
+          : null,
       });
       variantsByProductId.set(variant.product_id, list);
     }

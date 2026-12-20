@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Plus, Trash2 } from "lucide-react";
 import { cn, formatPrice } from "@/lib/utils";
-import { MAIN_EDITION_KEY } from "@/lib/products/main-edition";
 import { toast } from "sonner";
 import {
   MAX_SERVER_ACTION_UPLOAD_BYTES,
@@ -24,12 +23,12 @@ export type VariantDraftRow = {
   price_override: string;
   imageFile: File | null;
   imagePreviewUrl: string | null;
-  /** Options this row is sold as (MAIN_EDITION_KEY and/or edition keys). */
+  /** Editions this row is sold in (edition draft keys). */
   edition_keys: string[];
 };
 
-/** An option a variant row can be sold as (main product or an edition). */
-export type VariantChoice = { key: string; name: string; price: number; isMain?: boolean };
+/** An edition a variant row can be sold in. */
+export type VariantChoice = { key: string; name: string; price: number };
 
 export type VariantFieldErrors = Partial<
   Record<
@@ -49,13 +48,13 @@ interface ProductVariantsRepeaterProps {
   errorsByIndex: Record<number, VariantFieldErrors>;
   formError?: string;
   productPrice: number;
-  /** Main product + editions. Shown as "Sold as" when there are editions. */
+  /** Editions of the product. Shown as "Editions" when there are several. */
   choices?: VariantChoice[];
   disabled?: boolean;
   onChange: (variants: VariantDraftRow[]) => void;
 }
 
-function emptyVariant(): VariantDraftRow {
+function emptyVariant(editionKeys: string[] = []): VariantDraftRow {
   return {
     key:
       typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -69,7 +68,7 @@ function emptyVariant(): VariantDraftRow {
     price_override: "",
     imageFile: null,
     imagePreviewUrl: null,
-    edition_keys: [MAIN_EDITION_KEY],
+    edition_keys: editionKeys,
   };
 }
 
@@ -107,7 +106,8 @@ export function ProductVariantsRepeater({
 
   const addRow = () => {
     if (disabled) return;
-    onChange([...variants, emptyVariant()]);
+    // A new row is sold in every edition; untick the ones it isn't.
+    onChange([...variants, emptyVariant(choices.map((choice) => choice.key))]);
   };
 
   const removeRow = (index: number) => {
@@ -177,12 +177,12 @@ export function ProductVariantsRepeater({
               {showChoices && (
                 <div className="space-y-2">
                   <Label>
-                    Sold as <span className="text-destructive">*</span>
+                    Editions <span className="text-destructive">*</span>
                   </Label>
                   <div
                     className="flex flex-wrap gap-2"
                     role="group"
-                    aria-label={`Variant ${index + 1} sold as`}
+                    aria-label={`Variant ${index + 1} editions`}
                   >
                     {choices.map((choice) => {
                       const isChecked = row.edition_keys.includes(choice.key);
@@ -201,14 +201,7 @@ export function ProductVariantsRepeater({
                               : "border-border hover:border-primary/50",
                           )}
                         >
-                          <span className="block font-medium">
-                            {choice.name}
-                            {choice.isMain && (
-                              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                                (main)
-                              </span>
-                            )}
-                          </span>
+                          <span className="block font-medium">{choice.name}</span>
                           <span className="block text-xs text-muted-foreground">
                             {formatPrice(choice.price)}
                           </span>
@@ -322,7 +315,7 @@ export function ProductVariantsRepeater({
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Price Override</Label>
+                  <Label>Special price</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -332,9 +325,11 @@ export function ProductVariantsRepeater({
                       updateRow(index, { price_override: e.target.value })
                     }
                     placeholder={
-                      productPrice > 0
-                        ? `Base: ${formatPrice(productPrice)}`
-                        : "Optional"
+                      choices.length > 0
+                        ? "Optional (edition price)"
+                        : productPrice > 0
+                          ? `Optional (${formatPrice(productPrice)})`
+                          : "Optional"
                     }
                     disabled={disabled}
                   />
@@ -348,7 +343,7 @@ export function ProductVariantsRepeater({
 
               <div className="space-y-2">
                 <Label htmlFor={`variant-image-${row.key}`}>
-                  Variant image
+                  Photo of this color
                 </Label>
                 <Input
                   id={`variant-image-${row.key}`}
@@ -369,8 +364,8 @@ export function ProductVariantsRepeater({
                   }}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Optional. Assigned to this variant and added to the product
-                  gallery. Max {MAX_SERVER_ACTION_UPLOAD_LABEL} each; all images
+                  Optional. Added to the gallery and shown for every variant of
+                  this color. Max {MAX_SERVER_ACTION_UPLOAD_LABEL} each; all images
                   in this form together must also stay under{" "}
                   {MAX_SERVER_ACTION_UPLOAD_LABEL}.
                 </p>

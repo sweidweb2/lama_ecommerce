@@ -9,50 +9,39 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { Star, Trash2, ImageIcon } from 'lucide-react'
-import { deleteProductImageAction } from '@/actions/product'
+import { deleteProductImageAction, setProductImageColorAction } from '@/actions/product'
+import { PhotoColorSelect } from '@/components/admin/product/PhotoColorSelect'
+import { displayColorName } from '@/lib/products/variant-label'
+import { toast } from 'sonner'
 
 interface ProductImage {
   id: string
   url_image: string
   is_primary?: boolean
-  customised_product_id?: string | null
-}
-
-interface VariantLabel {
-  id: string
-  color: string | null
-  size: string | null
+  /** Color the photo shows; null = general photo. */
+  color?: string | null
 }
 
 interface ProductImageGalleryProps {
   productId: string
   productName: string
   images: ProductImage[]
-  variants?: VariantLabel[]
-}
-
-function variantAssignmentLabel(
-  image: ProductImage,
-  variants: VariantLabel[],
-): string | null {
-  if (!image.customised_product_id) return null
-  const variant = variants.find((v) => v.id === image.customised_product_id)
-  if (!variant) return "Variant"
-  const parts = [variant.color, variant.size].filter(Boolean)
-  return parts.length > 0 ? parts.join(" / ") : "Variant"
+  /** Colors of the product's variants (for "Shown for"). */
+  colors?: string[]
 }
 
 export function ProductImageGallery({
   productId,
   productName,
   images,
-  variants = [],
+  colors = [],
 }: ProductImageGalleryProps) {
   const router = useRouter()
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [viewDialogOpen, setViewDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isSavingColor, setIsSavingColor] = useState(false)
 
   // Get all images, with primary first
   const allImages = useMemo(() => {
@@ -69,6 +58,25 @@ export function ProductImageGallery({
   const currentImageUrl = currentImage?.url_image
   const isCurrentPrimary = !!currentImage?.is_primary
   const hasImage = !!currentImageUrl
+
+  const handleColorChange = async (color: string | null) => {
+    if (!currentImage) return
+    setIsSavingColor(true)
+    try {
+      const result = await setProductImageColorAction(productId, currentImage.id, color)
+      if (!result.success) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(color ? `Photo shown for ${displayColorName(color)}` : 'Photo shown for all colors')
+      router.refresh()
+    } catch (error) {
+      console.error('Error updating photo color:', error)
+      toast.error('Failed to update the photo. Please try again.')
+    } finally {
+      setIsSavingColor(false)
+    }
+  }
 
   const handleConfirmDelete = async () => {
     if (!currentImage) return
@@ -131,12 +139,11 @@ export function ProductImageGallery({
                 <span>Primary</span>
               </div>
             )}
-            {currentImage &&
-              variantAssignmentLabel(currentImage, variants) && (
-                <div className="rounded-full bg-background/90 text-foreground px-2 py-0.5 text-[10px] font-medium shadow-sm border">
-                  {variantAssignmentLabel(currentImage, variants)}
-                </div>
-              )}
+            {currentImage?.color && (
+              <div className="rounded-full bg-background/90 text-foreground px-2 py-0.5 text-[10px] font-medium shadow-sm border">
+                {displayColorName(currentImage.color)}
+              </div>
+            )}
           </div>
 
           {currentImage && (
@@ -154,6 +161,21 @@ export function ProductImageGallery({
             </Button>
           )}
         </div>
+
+        {currentImage && (colors.length > 0 || currentImage.color) && (
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="photo-color">
+              This photo is shown for
+            </label>
+            <PhotoColorSelect
+              id="photo-color"
+              colors={colors}
+              value={currentImage.color ?? null}
+              onChange={handleColorChange}
+              disabled={isSavingColor}
+            />
+          </div>
+        )}
 
         {/* Thumbnails */}
         {allImages.length > 1 && (

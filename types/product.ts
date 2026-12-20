@@ -40,8 +40,6 @@ export interface Product {
   min_effective_price: number;
   /** Max COALESCE(variant price_override, base) — used for list filter overlap */
   max_effective_price: number;
-  /** Name of the main product choice when it has editions (null = "Standard"). */
-  main_edition_label?: string | null;
   is_featured: boolean;
   is_trending: boolean;
   is_active: boolean;
@@ -55,15 +53,16 @@ export interface ProductImage {
   product_id: UUID;
   url_image: string;
   is_primary: boolean;
-  /** Optional link to a variant; image still belongs to the product gallery. */
-  customised_product_id: UUID | null;
+  /** Color this photo shows (same value as a variant color); null = general photo. */
+  color?: string | null;
+  /** Deprecated: always null. Photos link to a color instead. */
+  customised_product_id?: UUID | null;
   created_at: string;
 }
 
 /**
- * Edition of a product (e.g. "Original" / "Copy A"): own name, description and
- * optional price. Variants of the product belong to one edition when the
- * product has editions.
+ * Edition of a product (e.g. "Original" / "Copy A"): a name and an optional
+ * price. When a product has editions, every one of its variants belongs to one.
  */
 export interface ProductEdition {
   id: UUID;
@@ -83,7 +82,7 @@ export interface ProductEdition {
 export interface ProductVariant {
   id: UUID;
   product_id: UUID;
-  /** Edition this variant belongs to; null when the product has no editions. */
+  /** Edition this variant belongs to; null only when the product has no editions. */
   edition_id?: UUID | null;
   color: string | null;
   size: string | null;

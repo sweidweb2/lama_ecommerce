@@ -25,47 +25,30 @@ interface ProductMediaGalleryProps {
   isTrending?: boolean
 }
 
+/** Same color (case-insensitive, as stored on variants and photos). */
+function sameColor(a: string | null | undefined, b: string | null | undefined): boolean {
+  return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+/**
+ * Photo to show for the current selection: a photo of the selected variant's
+ * color (or the color picked so far), else the primary photo. Photos link to a
+ * color, so the same photo serves every edition and size of that color.
+ */
 function resolvePreferredIndex(
   sortedImages: ProductImageType[],
   selectedVariantId: string | null | undefined,
   selectedColor: string | null | undefined,
   variantById: Map<string, ProductVariant>,
-  selectedEditionId: string | null | undefined = null,
 ): number {
   if (sortedImages.length === 0) return 0
 
-  let nextIndex = -1
+  const color =
+    (selectedVariantId ? variantById.get(selectedVariantId)?.color : null) ?? selectedColor
 
-  if (selectedVariantId) {
-    nextIndex = sortedImages.findIndex(
-      (img) => img.customised_product_id === selectedVariantId,
-    )
-  }
-
-  // Same color in the selected edition first, then the same color anywhere.
-  if (nextIndex < 0 && selectedColor && selectedEditionId) {
-    nextIndex = sortedImages.findIndex((img) => {
-      if (!img.customised_product_id) return false
-      const linked = variantById.get(img.customised_product_id)
-      return linked?.color === selectedColor && linked?.edition_id === selectedEditionId
-    })
-  }
-
-  if (nextIndex < 0 && selectedColor) {
-    nextIndex = sortedImages.findIndex((img) => {
-      if (!img.customised_product_id) return false
-      const linked = variantById.get(img.customised_product_id)
-      return linked?.color === selectedColor
-    })
-  }
-
-  // An edition picked before any color: show one of its photos.
-  if (nextIndex < 0 && selectedEditionId && !selectedColor) {
-    nextIndex = sortedImages.findIndex((img) => {
-      if (!img.customised_product_id) return false
-      return variantById.get(img.customised_product_id)?.edition_id === selectedEditionId
-    })
-  }
+  let nextIndex = color
+    ? sortedImages.findIndex((img) => sameColor(img.color, color))
+    : -1
 
   if (nextIndex < 0) {
     nextIndex = sortedImages.findIndex((img) => img.is_primary)
@@ -119,9 +102,8 @@ export function ProductMediaGallery({
         selectedVariantId,
         selectedColor,
         variantById,
-        selectedEditionId,
       ),
-    [sortedImages, selectedVariantId, selectedColor, variantById, selectedEditionId],
+    [sortedImages, selectedVariantId, selectedColor, variantById],
   )
 
   const imageCount = sortedImages.length

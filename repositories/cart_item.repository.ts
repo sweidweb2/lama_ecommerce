@@ -11,7 +11,6 @@ import type { ProductWithRelations } from "@/types/product";
 import type { Database } from "@/types/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StorefrontOwner } from "@/types/storefront-owner";
-import { variantChoiceName } from "@/lib/products/main-edition";
 
 /**
  * Create or update a cart item (UPSERT) - Double-click safe.
@@ -221,7 +220,7 @@ export interface CartItemWithProduct {
   color?: string | null;
   size?: string | null;
   material?: string | null;
-  /** Choice name (edition, or the main product name); null when the product has no editions. */
+  /** Edition name; null when the product has no editions. */
   edition?: string | null;
   /** The variant's edition was hidden by the admin: it can't be bought any more. */
   editionHidden?: boolean;
@@ -254,8 +253,6 @@ interface CartItemProductJoinRow {
       description: string | null;
       slug: string;
       price: number | string;
-      main_edition_label?: string | null;
-      editions?: Array<{ id: string }> | null;
       is_featured: boolean;
       is_trending: boolean;
       is_active: boolean;
@@ -340,7 +337,7 @@ function transformCartItemProductJoin(
     color: item.customised_products?.color || null,
     size: item.customised_products?.size || null,
     material: item.customised_products?.material || null,
-    edition: variantChoiceName(item.customised_products?.edition?.name, productData),
+    edition: item.customised_products?.edition?.name ?? null,
     editionHidden: item.customised_products?.edition?.is_hidden === true,
   };
 }
@@ -372,10 +369,6 @@ const CART_ITEM_WITH_PRODUCT_SELECT = `
       description,
       slug,
       price,
-      main_edition_label,
-      editions:product_editions!product_editions_product_id_fkey (
-        id
-      ),
       is_featured,
       is_trending,
       is_active,

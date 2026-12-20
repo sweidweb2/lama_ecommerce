@@ -8,15 +8,15 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { firstZodMessage, formString } from "@/lib/actions/form-helpers";
 import {
   createProductEditionSchema,
-  mainEditionLabelSchema,
+  reorderProductEditionsSchema,
   updateProductEditionSchema,
 } from "@/lib/validators/product_edition/base";
 import {
   createProductEditionService,
   deleteProductEditionService,
   getProductEditionsService,
+  reorderProductEditionsService,
   setProductEditionHiddenService,
-  updateMainEditionLabelService,
   updateProductEditionService,
 } from "@/services/product_edition.service";
 import type { ProductEdition } from "@/types/product";
@@ -59,7 +59,6 @@ export async function createProductEditionAction(
     const parsed = createProductEditionSchema.safeParse({
       product_id: formString(formData, "product_id") ?? "",
       name: formString(formData, "name") ?? "",
-      description: formString(formData, "description"),
       price: formPrice(formData, "price"),
       sort_order: formSortOrder(formData),
       allow_free: formAllowFree(formData),
@@ -93,7 +92,6 @@ export async function updateProductEditionAction(
 
     const parsed = updateProductEditionSchema.safeParse({
       name: formString(formData, "name") ?? "",
-      description: formString(formData, "description"),
       price: formPrice(formData, "price"),
       sort_order: formSortOrder(formData),
       allow_free: formAllowFree(formData),
@@ -165,29 +163,30 @@ export async function setProductEditionHiddenAction(
   }
 }
 
-/** Rename the main product choice shown beside the editions. */
-export async function updateMainEditionLabelAction(
-  formData: FormData,
+/** Save a new display order for a product's editions. */
+export async function reorderProductEditionsAction(
+  productId: string,
+  editionIds: string[],
 ): Promise<ProductEditionMutationResult> {
   try {
     await requireAdmin();
 
-    const parsed = mainEditionLabelSchema.safeParse({
-      product_id: formString(formData, "product_id") ?? "",
-      label: formString(formData, "label"),
+    const parsed = reorderProductEditionsSchema.safeParse({
+      product_id: productId,
+      edition_ids: editionIds,
     });
     if (!parsed.success) {
       return { success: false, error: firstZodMessage(parsed.error) };
     }
 
-    await updateMainEditionLabelService(parsed.data);
+    await reorderProductEditionsService(parsed.data);
     revalidateProductPages();
     return { success: true };
   } catch (error) {
-    console.error("Unexpected error in updateMainEditionLabelAction:", error);
+    console.error("Unexpected error in reorderProductEditionsAction:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to save the name",
+      error: error instanceof Error ? error.message : "Failed to reorder editions",
     };
   }
 }

@@ -2,11 +2,9 @@ import { z } from "zod";
 import { productBaseSchema } from "./base";
 import { productVariantDraftSchema } from "@/lib/validators/product_variant/draft";
 import {
-  EDITION_DESCRIPTION_MAX,
   EDITION_NAME_MAX,
   FREE_EDITION_CONFIRM_MESSAGE,
 } from "@/lib/validators/product_edition/base";
-import { MAIN_EDITION_KEY, mainEditionLabel } from "@/lib/products/main-edition";
 
 /** Most editions that can be defined while creating a product. */
 export const CREATE_FORM_MAX_EDITIONS = 20;
@@ -25,27 +23,12 @@ function sameName(a: string, b: string): boolean {
  */
 export const productEditionDraftSchema = z
   .object({
-    key: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .refine((key) => key !== MAIN_EDITION_KEY, "Invalid edition key"),
+    key: z.string().trim().min(1).max(64),
     name: z
       .string()
       .trim()
       .min(1, "Edition name is required")
       .max(EDITION_NAME_MAX, `Edition name must be at most ${EDITION_NAME_MAX} characters`),
-    description: z
-      .string()
-      .trim()
-      .max(
-        EDITION_DESCRIPTION_MAX,
-        `Description must be at most ${EDITION_DESCRIPTION_MAX} characters`,
-      )
-      .nullable()
-      .optional()
-      .transform((value) => (value ? value : null)),
     price: z
       .number({ message: "Price must be a number" })
       .nonnegative("Price must be 0 or greater")
@@ -64,12 +47,11 @@ export type ProductEditionDraft = z.output<typeof productEditionDraftSchema>;
 
 /**
  * A variant row of the create form. With editions, `edition_keys` lists the
- * choices it is sold as (MAIN_EDITION_KEY and/or edition keys); one variant
- * is created per choice, like "Create Customized Product".
+ * editions it is sold in; one variant is created per edition.
  */
 const createFormVariantSchema = z
   .object({
-    edition_keys: z.array(z.string().trim().min(1).max(64)).max(CREATE_FORM_MAX_EDITIONS + 1).optional().default([]),
+    edition_keys: z.array(z.string().trim().min(1).max(64)).max(CREATE_FORM_MAX_EDITIONS).optional().default([]),
   })
   .and(productVariantDraftSchema);
 
@@ -79,13 +61,6 @@ const createFormVariantSchema = z
  */
 export const createProductWithVariantsSchema = productBaseSchema
   .extend({
-    main_edition_label: z
-      .string()
-      .trim()
-      .max(EDITION_NAME_MAX, `Name must be at most ${EDITION_NAME_MAX} characters`)
-      .nullable()
-      .optional()
-      .transform((value) => (value ? value : null)),
     editions: z
       .array(productEditionDraftSchema)
       .max(CREATE_FORM_MAX_EDITIONS, `Add at most ${CREATE_FORM_MAX_EDITIONS} editions`)
@@ -97,9 +72,8 @@ export const createProductWithVariantsSchema = productBaseSchema
   })
   .superRefine((data, ctx) => {
     const hasEditions = data.editions.length > 0;
-    const mainName = mainEditionLabel(data.main_edition_label);
 
-    // Editions: unique keys and names, none named like the main product.
+    // Editions: unique keys and names.
     const seenKeys = new Set<string>();
     const seenNames: string[] = [];
     data.editions.forEach((edition, index) => {
@@ -112,13 +86,7 @@ export const createProductWithVariantsSchema = productBaseSchema
       }
       seenKeys.add(edition.key);
 
-      if (sameName(edition.name, mainName)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `"${edition.name}" is already the name of the main product. Use another name.`,
-          path: ["editions", index, "name"],
-        });
-      } else if (seenNames.some((name) => sameName(name, edition.name))) {
+      if (seenNames.some((name) => sameName(name, edition.name))) {
         ctx.addIssue({
           code: "custom",
           message: "Each edition needs a different name",
@@ -128,7 +96,7 @@ export const createProductWithVariantsSchema = productBaseSchema
       seenNames.push(edition.name);
     });
 
-    const validChoices = new Set([MAIN_EDITION_KEY, ...seenKeys]);
+    const NO_EDITION = "";
     const seenAttrs = new Set<string>();
     const seenSkus = new Set<string>();
 
@@ -138,17 +106,17 @@ export const createProductWithVariantsSchema = productBaseSchema
         if (choices.length === 0) {
           ctx.addIssue({
             code: "custom",
-            message: "Choose at least one option",
+            message: "Choose at least one edition",
             path: ["variants", index, "edition_keys"],
           });
-        } else if (choices.some((key) => !validChoices.has(key))) {
+        } else if (choices.some((key) => !seenKeys.has(key))) {
           ctx.addIssue({
             code: "custom",
-            message: "Choose options from the editions above",
+            message: "Choose editions from the list above",
             path: ["variants", index, "edition_keys"],
           });
         }
-      } else if (choices.some((key) => key !== MAIN_EDITION_KEY)) {
+      } else if (choices.length > 0) {
         ctx.addIssue({
           code: "custom",
           message: "Add the edition above before choosing it",
@@ -156,15 +124,15 @@ export const createProductWithVariantsSchema = productBaseSchema
         });
       }
 
-      // The same color/size/material may exist once per choice.
+      // The same color/size/material may exist once per edition.
       const attrKey = variantAttrKey(variant.color, variant.size, variant.material);
-      const rowChoices = hasEditions && choices.length > 0 ? choices : [MAIN_EDITION_KEY];
+      const rowChoices = hasEditions && choices.length > 0 ? choices : [NO_EDITION];
       const clash = rowChoices.some((choice) => seenAttrs.has(`${choice}|${attrKey}`));
       if (clash) {
         ctx.addIssue({
           code: "custom",
           message: hasEditions
-            ? "Duplicate variant: this color, size, and material is already in one of these options"
+            ? "Duplicate variant: this color, size, and material is already in one of these editions"
             : "Duplicate variant: color, size, and material must be unique",
           path: ["variants", index, "color"],
         });

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-// Admin CRUD for product_editions (e.g. "Original" / "Copy A").
+// Admin CRUD for product_editions: an edition is a name ("Original",
+// "Copy A") and an optional price (empty = the product price).
 
 export const EDITION_NAME_MAX = 60;
-export const EDITION_DESCRIPTION_MAX = 1000;
 
 const editionName = z
   .string()
@@ -11,24 +11,10 @@ const editionName = z
   .min(1, "Edition name is required")
   .max(EDITION_NAME_MAX, `Edition name must be at most ${EDITION_NAME_MAX} characters`);
 
-const editionDescription = z
-  .string()
-  .trim()
-  .max(
-    EDITION_DESCRIPTION_MAX,
-    `Description must be at most ${EDITION_DESCRIPTION_MAX} characters`,
-  )
-  .nullable()
-  .optional()
-  .transform((value) => (value ? value : null));
-
 const editionPrice = z
   .number({ message: "Price must be a number" })
   .nonnegative("Price must be 0 or greater")
-  .max(99999999.99, "Price is too large")
-  .nullable()
-  .optional()
-  .transform((value) => (value === undefined ? null : value));
+  .max(99999999.99, "Price is too large");
 
 export const FREE_EDITION_CONFIRM_MESSAGE =
   "A price of 0 sells this edition for free. Tick the box to confirm, or leave the price empty to use the product price.";
@@ -50,8 +36,10 @@ const sortOrder = z
 export const createProductEditionSchema = z.object({
   product_id: z.string().uuid("Product ID must be a valid UUID"),
   name: editionName,
-  description: editionDescription,
-  price: editionPrice,
+  price: editionPrice
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? null : value)),
   sort_order: sortOrder.optional().default(0),
   is_hidden: z.boolean().optional(),
   allow_free: z.boolean().optional(),
@@ -60,41 +48,21 @@ export const createProductEditionSchema = z.object({
 // Partial update: a missing key leaves the column unchanged.
 export const updateProductEditionSchema = z.object({
   name: editionName.optional(),
-  description: z
-    .string()
-    .trim()
-    .max(
-      EDITION_DESCRIPTION_MAX,
-      `Description must be at most ${EDITION_DESCRIPTION_MAX} characters`,
-    )
-    .nullable()
-    .optional()
-    .transform((value) => (value === "" ? null : value)),
-  price: z
-    .number({ message: "Price must be a number" })
-    .nonnegative("Price must be 0 or greater")
-    .max(99999999.99, "Price is too large")
-    .nullable()
-    .optional(),
+  price: editionPrice.nullable().optional(),
   sort_order: sortOrder.optional(),
   is_hidden: z.boolean().optional(),
   allow_free: z.boolean().optional(),
 }).refine(isFreeConfirmed, { message: FREE_EDITION_CONFIRM_MESSAGE, path: ["price"] });
 
-export type CreateProductEditionInput = z.output<typeof createProductEditionSchema>;
-export type UpdateProductEditionInput = z.output<typeof updateProductEditionSchema>;
-
-// Name of the main product choice shown beside the editions. Empty -> null
-// (displayed as "Standard").
-export const mainEditionLabelSchema = z.object({
+/** New display order: every edition id of the product, first to last. */
+export const reorderProductEditionsSchema = z.object({
   product_id: z.string().uuid("Product ID must be a valid UUID"),
-  label: z
-    .string()
-    .trim()
-    .max(EDITION_NAME_MAX, `Name must be at most ${EDITION_NAME_MAX} characters`)
-    .nullable()
-    .optional()
-    .transform((value) => (value ? value : null)),
+  edition_ids: z
+    .array(z.string().uuid("Edition ID must be a valid UUID"))
+    .min(1, "Nothing to reorder")
+    .max(200, "Too many editions"),
 });
 
-export type MainEditionLabelInput = z.output<typeof mainEditionLabelSchema>;
+export type CreateProductEditionInput = z.output<typeof createProductEditionSchema>;
+export type UpdateProductEditionInput = z.output<typeof updateProductEditionSchema>;
+export type ReorderProductEditionsInput = z.output<typeof reorderProductEditionsSchema>;
